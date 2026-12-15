@@ -1,0 +1,11 @@
+{
+  "place": "none",
+  "title": "Echo Notification",
+  "overlay": {
+    "frame": "none"
+  },
+  "cloned_from": {
+    "name": "toast",
+    "version": "0.1.16"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "place": "none",
+  "title": "Echo Chrome",
+  "palette": [
+    {
+      "title": "Open Browser inspector",
+      "command": "echo-chrome.show-browser",
+      "group": "View & Inspector",
+      "words": "web localhost url"
+    },
+    {
+      "title": "Open Browser in Tab",
+      "command": "echo-chrome.open-browser-tab",
+      "group": "View & Inspector",
+      "words": "web localhost workspace tab"
+    },
+    {
+      "title": "Toggle inspector",
+      "command": "echo-chrome.toggle-inspector",
+      "group": "View & Inspector",
+      "words": "files source control panel"
+    }
+  ],
+  "cloned_from": {
+    "name": "liquid-glass-preview-chrome",
+    "version": "0.1.16"
+  }
+}

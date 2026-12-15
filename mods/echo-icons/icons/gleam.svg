@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g transform="translate(12.00,12.00) scale(1.206) translate(-12.38,-11.75)"><path d="M11.56 4.89Q13.42 2.00 14.41 5.29Q15.40 8.58 18.72 9.45Q22.05 10.33 19.22 12.29Q16.40 14.25 16.60 17.68Q16.79 21.11 14.05 19.03Q11.32 16.95 8.12 18.19Q4.91 19.44 6.04 16.19Q7.17 12.95 5.00 10.29Q2.83 7.63 6.27 7.70Q9.70 7.77 11.56 4.89Z"
+        fill="#e685d6" fill-opacity="0.95" stroke="#ed72aa" stroke-width="1.05" stroke-linejoin="round"/>
+      <path d="M11.66 7.27Q12.86 5.66 13.58 7.54Q14.29 9.43 16.20 10.07Q18.11 10.72 16.54 11.99Q14.97 13.25 14.94 15.26Q14.91 17.27 13.23 16.17Q11.54 15.07 9.62 15.66Q7.69 16.26 8.22 14.32Q8.75 12.37 7.59 10.73Q6.43 9.08 8.44 8.98Q10.45 8.89 11.66 7.27Z"
+        fill="#ffffff" fill-opacity="0.16"/>
+      <circle cx="9.9" cy="11.5" r="0.95" fill="#221b28"/>
+      <circle cx="14.1" cy="11.1" r="0.95" fill="#221b28"/>
+      <path d="M11.1 12.9c.5.7 1.5.7 2.0-.1" fill="none" stroke="#221b28" stroke-width="1.0" stroke-linecap="round"/>
+      <circle cx="8.2" cy="12.7" r="0.75" fill="#ed72aa" fill-opacity="0.55"/>
+      <circle cx="15.7" cy="12.2" r="0.75" fill="#ed72aa" fill-opacity="0.55"/></g></svg>

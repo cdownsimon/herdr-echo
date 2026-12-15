@@ -1,0 +1,13 @@
+{
+  "place": "none",
+  "title": "Echo Menu",
+  "cloned_from": {
+    "name": "menu",
+    "version": "0.1.16"
+  },
+  "overlay": {
+    "frame": "none",
+    "width": 252,
+    "height": 272
+  }
+}

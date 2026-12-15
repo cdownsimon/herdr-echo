@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g transform="translate(12.00,12.00) scale(0.930) translate(-12.00,-12.00)"><path d="M3.2 3.3C3.2 2.1 4.2 1.2 5.4 1.2h8.4l7.0 7.0v12.4c0 1.2-1.0 2.2-2.2 2.2H5.4c-1.2 0-2.2-1.0-2.2-2.2V3.3z"
+      fill="#2b303d"/>
+    <path d="M3.2 3.3C3.2 2.1 4.2 1.2 5.4 1.2h8.4l7.0 7.0v12.4c0 1.2-1.0 2.2-2.2 2.2H5.4c-1.2 0-2.2-1.0-2.2-2.2V3.3z"
+      fill="#b08cf2" fill-opacity="0.24" stroke="#b08cf2" stroke-opacity="0.82" stroke-width="1.4"/>
+    <path d="M13.8 1.2v4.8c0 1.2 1.0 2.2 2.2 2.2h4.8"
+      fill="#495368" fill-opacity="0.78" stroke="#b08cf2" stroke-opacity="0.78" stroke-width="1.25" stroke-linejoin="round"/>
+    <path d="M5.4 2.5h7.2" stroke="rgba(255,255,255,0.22)" stroke-width="1.05" stroke-linecap="round"/>
+      <rect x="7.8" y="10.2" width="8.4" height="2.6" rx="0.7" fill="#b08cf2" fill-opacity="0.28" stroke="#b08cf2" stroke-width="1.15"/>
+      <rect x="7.8" y="14.2" width="3.3" height="4.2" rx="0.7" fill="#b08cf2" fill-opacity="0.16" stroke="#b08cf2" stroke-width="1.1" stroke-dasharray="1.8 1.2"/>
+      <rect x="12.5" y="14.2" width="3.7" height="4.2" rx="0.7" fill="#b08cf2" fill-opacity="0.16" stroke="#b08cf2" stroke-width="1.1"/></g></svg>

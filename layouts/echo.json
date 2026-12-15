@@ -1,0 +1,278 @@
+{
+  "id": "root",
+  "type": "column",
+  "children": [
+    {
+      "id": "space-navigation",
+      "type": "block",
+      "size": {
+        "px": 0
+      },
+      "resizable": false,
+      "content": {
+        "mod": "echo-spaces",
+        "props": {
+          "role": "navigation"
+        }
+      }
+    },
+    {
+      "id": "browser-controller",
+      "type": "block",
+      "size": { "px": 0 },
+      "resizable": false,
+      "content": { "mod": "echo-browser", "props": { "controller": true } }
+    },
+    {
+      "id": "files-snapshots",
+      "type": "block",
+      "size": {
+        "px": 0
+      },
+      "content": {
+        "mod": "echo-files",
+        "props": {
+          "mode": "snapshots"
+        }
+      },
+      "resizable": false
+    },
+    {
+      "id": "source-control-snapshots",
+      "type": "block",
+      "size": {
+        "px": 0
+      },
+      "content": {
+        "mod": "echo-git",
+        "props": {
+          "role": "snapshots"
+        }
+      },
+      "resizable": false
+    },
+    {
+      "id": "shell",
+      "type": "row",
+      "gap": 4,
+      "resizable": true,
+      "children": [
+        {
+          "id": "sidebar",
+          "size": {
+            "px": 244
+          },
+          "min": 180,
+          "max": 440,
+          "type": "column",
+          "gap": 4,
+          "resizable": false,
+          "children": [
+            {
+              "id": "sidebar-top",
+              "type": "block",
+              "size": { "px": 30 },
+              "resizable": false,
+              "window_drag": true,
+              "content": {
+                "mod": "echo-chrome",
+                "props": { "role": "sidebar-top" }
+              }
+            },
+            {
+              "id": "sidebar-list",
+              "type": "block",
+              "content": {
+                "mod": "echo-spaces",
+                "props": { "trafficClearance": false }
+              }
+            }
+          ]
+        },
+        {
+          "id": "work",
+          "type": "column",
+          "gap": 4,
+          "resizable": false,
+          "children": [
+            {
+              "id": "toolbar",
+              "type": "block",
+              "size": {
+                "px": 30
+              },
+              "resizable": false,
+              "window_drag": true,
+              "content": {
+                "mod": "echo-chrome",
+                "props": {
+                  "role": "toolbar"
+                }
+              }
+            },
+            {
+              "id": "work-body",
+              "type": "row",
+              "gap": 4,
+              "children": [
+                {
+                  "id": "center",
+                  "type": "column",
+                  "gap": 4,
+                  "resizable": false,
+                  "children": [
+                    {
+                      "id": "tabs",
+                      "type": "block",
+                      "size": {
+                        "px": 36
+                      },
+                      "resizable": false,
+                      "window_drag": false,
+                      "content": {
+                        "mod": "echo-tabs"
+                      }
+                    },
+                    {
+                      "id": "main",
+                      "type": "block",
+                      "content": {
+                        "tab": "active",
+                        "pane": {
+                          "header": {
+                            "content": {
+                              "mod": "echo-pane"
+                            },
+                            "reveal": "always",
+                            "height": 28,
+                            "position": "top"
+                          },
+                          "background": "surface",
+                          "border": {
+                            "width": 1.5,
+                            "color": "border"
+                          },
+                          "focus": {
+                            "width": 1.5,
+                            "color": "accent"
+                          },
+                          "radius": 12,
+                          "gap": 4,
+                          "lone": true,
+                          "focus_lone": false
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "inspector",
+                  "type": "column",
+                  "size": {
+                    "px": 352
+                  },
+                  "min": 292,
+                  "max": 740,
+                  "hidden": true,
+                  "gap": 0,
+                  "resizable": false,
+                  "children": [
+                    {
+                      "id": "inspector-tabs",
+                      "type": "block",
+                      "size": {
+                        "px": 40
+                      },
+                      "resizable": false,
+                      "content": {
+                        "mod": "echo-chrome",
+                        "props": {
+                          "role": "inspector-tabs"
+                        }
+                      }
+                    },
+                    {
+                      "id": "inspector-body",
+                      "type": "stack",
+                      "active": "files",
+                      "children": [
+                        {
+                          "id": "files",
+                          "type": "block",
+                          "content": {
+                            "mod": "echo-files",
+                            "props": {
+                              "bordered": false,
+                              "hoverScrollbars": true,
+                              "glassInspector": true,
+                              "inspectorTitle": "Files",
+                              "inspectorIcon": "mods/echo-files/icons/file.svg"
+                            }
+                          }
+                        },
+                        {
+                          "id": "source-control",
+                          "type": "block",
+                          "content": {
+                            "mod": "echo-git",
+                            "props": {
+                              "bordered": false,
+                              "hoverScrollbars": true,
+                              "glassInspector": true,
+                              "inspectorTitle": "Source Control",
+                              "inspectorIcon": "mods/echo-git/icons/graph.svg"
+                            }
+                          }
+                        },
+                        {
+                          "id": "browser",
+                          "type": "block",
+                          "content": {
+                            "mod": "echo-browser",
+                            "props": {
+                              "role": "inspector",
+                              "inspectorTitle": "Browser",
+                              "inspectorIcon": "mods/echo-icons/ui/globe.svg"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "resizable": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "gap": 0,
+  "padding": 4,
+  "background": "canvas",
+  "resizable": false,
+  "font": "Hack Nerd Font Mono",
+  "font_size": 15,
+  "terminal_line_height": 1.08,
+  "ui_font": ".SystemUIFont",
+  "terminal_padding": [
+    10,
+    12
+  ],
+  "terminal_opacity": 0,
+  "theme": {
+    "light": "echo-light",
+    "dark": "echo-dark"
+  },
+  "titlebar": "none",
+  "traffic_lights": [
+    20,
+    11
+  ],
+  "preview": "layouts/echo.svg",
+  "window_blur": false,
+  "terminal_menu": "echo-menu",
+  "link_handlers": ["echo-files", "echo-browser"],
+  "toast": "echo-toast"
+}

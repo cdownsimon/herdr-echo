@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g transform="translate(12.00,12.00) scale(1.241) translate(-11.88,-12.62)"><ellipse cx="12" cy="12.6" rx="6.6" ry="5.9"
+        fill="#f0d6a8" stroke="#ecc454" stroke-width="1.2"/>
+      <path d="M6.6 7.4C4.4 7.8 3.4 9.8 4.2 12.2c1.2-.6 2.4-2.0 3.0-3.6z"
+        fill="#2f2520" stroke="#2f2520" stroke-width="0.9" stroke-linejoin="round"/>
+      <path d="M17.4 7.4c2.2.4 3.2 2.4 2.4 4.8-1.2-.6-2.4-2.0-3.0-3.6z"
+        fill="#2f2520" stroke="#2f2520" stroke-width="0.9" stroke-linejoin="round"/>
+      <ellipse cx="12" cy="14.9" rx="3.7" ry="2.6" fill="#261d19"/>
+      <circle cx="8.9" cy="11.6" r="1.35" fill="#261d19"/>
+      <circle cx="15.1" cy="11.6" r="1.35" fill="#261d19"/>
+      <circle cx="8.5" cy="11.2" r="0.42" fill="#ffffff"/>
+      <circle cx="14.7" cy="11.2" r="0.42" fill="#ffffff"/>
+      <path d="M11.0 13.7h2.0l-1.0 1.2z" fill="#f09652"/>
+      <path d="M10.4 16.0q1.6.9 3.2 0" fill="none" stroke="#f0d6a8" stroke-opacity="0.72" stroke-width="0.95" stroke-linecap="round"/>
+      <path d="M9.0 7.9c1.9-.6 4.1-.6 6.0 0" fill="none" stroke="rgba(255,255,255,0.24)" stroke-width="0.85" stroke-linecap="round"/></g></svg>

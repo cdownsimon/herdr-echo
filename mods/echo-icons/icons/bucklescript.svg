@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g transform="translate(12.00,12.00) scale(1.097) translate(-12.00,-12.00)"><rect x="3.2" y="3.2" width="17.6" height="17.6" rx="3.2"
+        fill="#1b2e2b" stroke="#4ec4a7" stroke-width="1.5"/>
+      <rect x="3.2" y="3.2" width="17.6" height="17.6" rx="3.2"
+        fill="#4ec4a7" fill-opacity="0.3"/>
+      <path d="M6.2 4.4h11.6" stroke="rgba(255,255,255,0.22)" stroke-width="0.9" stroke-linecap="round"/>
+      <text x="14.2" y="18.2" text-anchor="middle" fill="#4ec4a7" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif" font-size="8.4" font-weight="800" letter-spacing="-0.35">BS</text></g></svg>

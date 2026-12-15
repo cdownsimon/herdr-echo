@@ -1,0 +1,10 @@
+{
+  "title": "Echo Browser",
+  "place": "none",
+  "link_handlers": [
+    { "kind": "url", "pattern": "(?i)^https?://" }
+  ],
+  "settings": {
+    "links": "local"
+  }
+}

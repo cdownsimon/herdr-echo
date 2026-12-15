@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="450" viewBox="0 0 720 450">
+  <title>Echo</title>
+  <desc>A translucent sidebar aligned with the tab strip and inspector, Search and actions capsules in the title band, crystal selection pills, Quiet Slate Blue accents, and an opaque terminal card.</desc>
+  <defs>
+    <linearGradient id="desktop" x2="1" y2="1">
+      <stop stop-color="#385779"/>
+      <stop offset=".45" stop-color="#57405d"/>
+      <stop offset="1" stop-color="#22616b"/>
+    </linearGradient>
+    <linearGradient id="sheen" x2="0" y2="1">
+      <stop stop-color="#fff" stop-opacity=".10"/>
+      <stop offset=".7" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="rim" x2="1" y2="1">
+      <stop stop-color="#fff" stop-opacity=".34"/>
+      <stop offset=".5" stop-color="#fff" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".23"/>
+    </linearGradient>
+    <g id="panel">
+      <rect width="13" height="10" rx="2" fill="none" stroke="#c7cad2"/>
+      <path d="M4 1H2a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2z" fill="#c7cad2"/>
+    </g>
+  </defs>
+  <rect width="720" height="450" rx="16" fill="url(#desktop)"/>
+  <rect width="720" height="450" rx="16" fill="#15161b" fill-opacity=".6"/>
+  <g fill="#2a2c34" fill-opacity=".43" stroke="url(#rim)">
+    <rect x="4" y="38" width="162" height="408" rx="12"/>
+    <rect x="520" y="38" width="196" height="408" rx="12"/>
+  </g>
+  <g fill="#fff" fill-opacity=".08" stroke="url(#rim)">
+    <rect x="170" y="38" width="346" height="36" rx="18"/>
+    <rect x="458" y="4" width="132" height="30" rx="15"/>
+    <rect x="598" y="4" width="118" height="30" rx="15"/>
+  </g>
+  <rect x="170" y="78" width="346" height="368" rx="12" fill="#191a1e" stroke="#5a93d8" stroke-width="1.5"/>
+  <g fill="url(#sheen)">
+    <rect x="5" y="39" width="160" height="38" rx="11"/>
+    <rect x="521" y="39" width="194" height="38" rx="11"/>
+    <rect x="171" y="79" width="344" height="38" rx="11"/>
+    <rect x="459" y="5" width="130" height="28" rx="14"/>
+    <rect x="599" y="5" width="116" height="28" rx="14"/>
+    <rect x="171" y="39" width="344" height="34" rx="17"/>
+  </g>
+  <path d="M628.5 11v16M685.5 11v16" stroke="#fff" stroke-opacity=".14"/>
+  <g fill="#fff" fill-opacity=".16" stroke="url(#rim)">
+    <rect x="174" y="42" width="102" height="28" rx="14"/>
+    <rect x="572" y="46" width="81" height="24" rx="12"/>
+  </g>
+  <g fill="url(#sheen)">
+    <rect x="175" y="43" width="100" height="26" rx="13"/>
+    <rect x="573" y="47" width="79" height="22" rx="11"/>
+  </g>
+  <g fill="#ffffff" fill-opacity=".14">
+    <rect x="486" y="43" width="26" height="26" rx="13"/>
+    <rect x="14" y="68" width="142" height="26" rx="13"/>
+    <rect x="14" y="205" width="142" height="26" rx="13"/>
+    <rect x="558" y="12" width="23" height="14" rx="4"/>
+  </g>
+  <rect x="530" y="44" width="176" height="28" rx="14" fill="none" stroke="#000" stroke-opacity=".4"/>
+  <rect x="530" y="110" width="176" height="36" rx="10" fill="#1a1a1d" stroke="#fff" stroke-opacity=".1"/>
+  <rect x="530" y="153" width="146" height="28" rx="14" fill="#5a93d8"/>
+  <circle cx="26" cy="19" r="5.5" fill="#ff5f57"/><circle cx="46" cy="19" r="5.5" fill="#febc2e"/><circle cx="66" cy="19" r="5.5" fill="#28c840"/>
+  <use href="#panel" x="637.5" y="14"/><use href="#panel" transform="translate(676.5 14) scale(-1 1)"/>
+  <g fill="none" stroke="#c7cad2" stroke-width="1.3" stroke-linecap="round">
+    <circle cx="473" cy="18" r="4"/><path d="m476 21 3 3"/>
+    <path d="M613 15v8m-4-4h8M499 52v8m-4-4h8"/>
+    <circle cx="701" cy="19" r="5"/><circle cx="701" cy="19" r="2"/>
+  </g>
+  <g font-family="system-ui,sans-serif" font-size="10" fill="#c7cad2">
+    <text x="174" y="16" font-size="13" font-weight="600" fill="#f2f2f7">Workspace</text>
+    <text x="174" y="30" font-size="11">main · This Mac</text>
+    <text x="485" y="23">Search</text><text x="562" y="22" font-size="8">⌘P</text>
+    <text x="15" y="56">Spaces</text><text x="15" y="193">Agents</text>
+    <text x="29" y="84" fill="#f2f2f7">Workspace</text><text x="29" y="112">Worktree</text>
+    <text x="29" y="222" fill="#f2f2f7">Workspace</text><text x="29" y="249">Session</text>
+    <text x="189" y="59" fill="#f2f2f7">Terminal</text><text x="293" y="59">Notes</text>
+    <text x="547" y="62">Files</text><text x="579" y="62" fill="#f2f2f7">Source Control</text><text x="659" y="62">Browser</text>
+    <text x="533" y="99" fill="#7ebbff">main</text><text x="538" y="131">Commit message</text>
+    <text x="603" y="171" text-anchor="middle" fill="#fff">Commit</text>
+    <text x="533" y="207">Changes</text><text x="544" y="233">main.js</text>
+    <text x="533" y="275">Graph</text><text x="544" y="300">Update workspace</text>
+  </g>
+  <g font-family="monospace" font-size="10" fill="#c7cad2">
+    <text x="183" y="97" fill="#7ebbff">~/workspace</text>
+    <text x="183" y="116">❯ git status --short</text><text x="183" y="134"> M main.js</text><text x="183" y="153">❯</text>
+  </g>
+  <rect x="17" y="75" width="9" height="11" rx="3" fill="#5a93d8" fill-opacity=".40"/>
+  <rect x="17" y="103" width="9" height="11" rx="3" fill="#fff" fill-opacity=".09"/>
+  <circle cx="22" cy="218" r="3" fill="#c7cad2"/>
+</svg>

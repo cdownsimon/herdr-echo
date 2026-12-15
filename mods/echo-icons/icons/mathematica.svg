@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g transform="translate(12.00,12.00) scale(1.044) translate(-12.00,-12.00)"><path d="M12 2.6l1.75 5.15 4.95-2.45-2.45 4.95L21.4 12l-5.15 1.75 2.45 4.95-4.95-2.45L12 21.4l-1.75-5.15-4.95 2.45 2.45-4.95L2.6 12l5.15-1.75-2.45-4.95 4.95 2.45z"
+        fill="#f2747e" fill-opacity="0.36" stroke="#f2747e" stroke-width="1.35" stroke-linejoin="round"/>
+      <path d="M12 6.6l3.8 1.6L17.4 12l-1.6 3.8L12 17.4l-3.8-1.6L6.6 12l1.6-3.8z"
+        fill="#f07b67" fill-opacity="0.46" stroke="#f07b67" stroke-width="1.05" stroke-linejoin="round"/>
+      <path d="M12 6.6v10.8M6.6 12h10.8M8.2 8.2l7.6 7.6M15.8 8.2l-7.6 7.6"
+        stroke="rgba(255,255,255,0.22)" stroke-opacity="0.72" stroke-width="0.8"/></g></svg>

@@ -1,0 +1,73 @@
+Echo for Herdr
+Copyright 2026 cdownsimon
+Modified for Echo with a standalone layout, themes, native helpers and installer.
+This distribution incorporates modified Herdr Desktop and Herdr Mods sources.
+
+Herdr Mods — Better Changes, Better Files, Better Sidebar, Better Tabs, Branch PR,
+and Branch Issue
+Copyright 2026 Tawsif Aqib
+
+Better Changes adapts behavior and code from Herdr Desktop's shipped Changes mod.
+Better Files adapts behavior and code from Herdr Desktop's shipped Files mod.
+Herdr Desktop is available at https://github.com/herdrdev/herdr-app and is
+licensed under the Apache License, Version 2.0.
+
+Better Sidebar adapts code from Herdr Desktop's shipped spaces and agents mods.
+Its bundled navigation and pull-request SVG icons are also adapted from
+Herdr Desktop.
+
+Better Tabs adapts Herdr Desktop's shipped tabs mod through the former Factory
+Tabs clone. Its bundled close, spinner, file, changes, and window-control SVG
+icons are adapted from Herdr Desktop as well. It adds configurable toolbar
+actions, trusted local hooks, an opt-in shared button registry, and overflow.
+
+Branch PR extracts the pull-request integration originally developed in
+herdr-workflow by Tawsif Aqib, including its native UI, GitHub CLI Go bridge,
+agent actions, and tests. Its bundled UI SVG icons are adapted from Herdr
+Desktop's icon set.
+
+Echo replaces Better Icons (Material Icon Theme) and stock
+workspace-chrome/changes UI SVGs with its own first-party mod,
+echo-icons (1,184 Option A Tinted Liquid Glass file/folder SVGs
+and 26 monochrome UI chrome SVGs). No third-party Material Icon Theme assets
+are bundled in this package.
+
+This distribution adds tree/flat file lists, staging controls, reusable diff
+tabs, inline/split views, configurable typography, right-aligned space branches,
+standalone GitHub CLI pull-request status, documentation, and tests.
+
+Upstream history
+Local layout and modifications maintained by cdownsimon.
+
+Better Files 1.5.0 is based on munza/herdr-mods commit
+ffbdb6d36d28e2d2bda4705fd7eca5bf7d283c2b, with notebook rendering,
+preview selection, directory following, hidden-file controls, editor palette
+refresh, optional panel borders and section-hover scrollbars, and performance
+changes.
+Better Changes 2.5.0 includes local split-scroll, commit-history state fixes,
+optional panel borders and section-hover scrollbars.
+Echo bundles echo-icons 1.0.0 (first-party Option A
+Tinted Liquid Glass SVGs and filename lookup table) in place of Better Icons.
+The original Herdr Mods notices above are retained; not every upstream mod named
+in those notices is included in this package.
+
+The Ghostty layout's agents-ghostty and tabs-graph are customized clones of
+Herdr Desktop 0.1.15 components. Herdr Desktop is Apache-2.0:
+https://github.com/herdrdev/herdr-app
+Ghostty chrome, theme, schematic, and local notebook modules accompany these clones.
+
+The Liquid Glass layout and its six UI mods are customized Herdr/Ghostty
+components used with Herdr Desktop 0.1.16. It bundles isolated Files, Changes
+and Git Graph clones with matching glass navigation, opaque reading surfaces
+and namespaced state. Local changes include native window blur, light/dark
+materials, stable hover spinners with inactive-window fallback, section-hover
+scrollbars, bounded tab dragging, normal cursors and rounded pane rendering.
+This is a GPUI approximation, not Apple's native Liquid Glass implementation.
+
+Git Graph 0.3.3 is from https://github.com/rabeeh-ta/herdr-git-graph
+Copyright (c) 2026 Rabeeh T A. Its included MIT license applies to that directory.
+The full Ghostty and earlier Liquid Glass packages bundle Git Graph and Better Icons;
+Echo replaces Better Icons with echo-icons.
+
+Echo builds on the Liquid Glass workspace and includes modified
+Herdr 0.1.16 menu, new-menu, picker and toast source files.

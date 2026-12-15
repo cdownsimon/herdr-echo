@@ -1,0 +1,48 @@
+{
+  "$schema": "./changes/mod.schema.json",
+  "overlay": { "kind": "popup", "width": 1, "height": 1, "frame": "none" },
+  "place": "none",
+  "cloned_from": {
+    "name": "liquid-glass-preview-git",
+    "version": "0.1.16"
+  },
+  "title": "Echo Source Control",
+  "palette": [
+    {
+      "title": "Refresh Source Control",
+      "command": "echo-git.refresh",
+      "group": "Source Control",
+      "words": "git reload status graph"
+    },
+    {
+      "title": "Source Control: Show Graph",
+      "command": "echo-git.commit",
+      "group": "Source Control",
+      "words": "git commits history log"
+    },
+    {
+      "title": "Source Control: Flat file list",
+      "command": "echo-git.flat",
+      "group": "Source Control",
+      "words": "git changes view"
+    },
+    {
+      "title": "Source Control: Tree file list",
+      "command": "echo-git.tree",
+      "group": "Source Control",
+      "words": "git changes view folder"
+    },
+    {
+      "title": "Source Control: Inline diff",
+      "command": "echo-git.inline",
+      "group": "Source Control",
+      "words": "git diff layout unified"
+    },
+    {
+      "title": "Source Control: Side-by-side diff",
+      "command": "echo-git.split",
+      "group": "Source Control",
+      "words": "git diff layout"
+    }
+  ]
+}

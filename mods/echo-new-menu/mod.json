@@ -1,0 +1,13 @@
+{
+  "place": "none",
+  "title": "Echo New Tab Menu",
+  "overlay": {
+    "kind": "popup",
+    "width": 260,
+    "frame": "none"
+  },
+  "cloned_from": {
+    "name": "new-menu",
+    "version": "0.1.16"
+  }
+}

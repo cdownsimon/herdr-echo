@@ -1,0 +1,8 @@
+{
+  "place": "none",
+  "title": "Echo Spaces",
+  "cloned_from": {
+    "name": "liquid-glass-preview-spaces",
+    "version": "0.1.16"
+  }
+}

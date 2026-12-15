@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g transform="translate(12.00,12.00) scale(1.084) translate(-12.12,-11.88)"><path d="M3.4 4.4c0-.9.7-1.6 1.6-1.6h6l3.8 3.8v10.6c0 .9-.7 1.6-1.6 1.6H5c-.9 0-1.6-.7-1.6-1.6V4.4z"
+        fill="#252830" stroke="#9da8ba" stroke-width="1.35" stroke-linejoin="round"/>
+      <path d="M11 2.8v2.8c0 .6.4 1 1 1h2.8" fill="none" stroke="#9da8ba" stroke-width="1.15" stroke-linejoin="round"/>
+      <path d="M5.8 9.2h5.2M5.8 11.8h3.4M5.8 14.4h3.4" stroke="#9da8ba" stroke-opacity="0.72" stroke-width="1.25" stroke-linecap="round"/>
+      <rect x="10.2" y="10.2" width="10.8" height="10.8" rx="2.2"
+        fill="#33212c" stroke="#ed72aa" stroke-width="1.45"/>
+      <rect x="10.2" y="10.2" width="10.8" height="10.8" rx="2.2"
+        fill="#ed72aa" fill-opacity="0.36"/>
+      <text x="15.8" y="18.4" text-anchor="middle" fill="#ed72aa" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif" font-size="6.4" font-weight="800" letter-spacing="-0.25">TL</text></g></svg>

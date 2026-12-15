@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src herdr-preview: data: blob:; font-src 'self' data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none';">
+  <title>Herdr Native Preview</title>
+  <link rel="stylesheet" href="herdr-preview://shell/preview.css">
+</head>
+<body class="dark">
+  <main id="app" class="app-root"></main>
+  <div id="herdr-sb-v" class="herdr-sb herdr-sb-v" aria-hidden="true"><div class="herdr-sb-thumb"></div></div>
+  <div id="herdr-sb-h" class="herdr-sb herdr-sb-h" aria-hidden="true"><div class="herdr-sb-thumb"></div></div>
+  <div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true" aria-labelledby="lightbox-title" aria-hidden="true">
+    <div class="lightbox-header">
+      <div id="lightbox-title-pill" class="lightbox-title-pill hidden">
+        <span id="lightbox-title" class="lightbox-title"></span>
+      </div>
+      <button id="lightbox-close" class="lightbox-close-btn" type="button" aria-label="Close preview (Esc)" title="Close (Esc)">
+        <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 2.5L9.5 9.5M9.5 2.5L2.5 9.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div id="lightbox-stage" class="lightbox-stage"></div>
+  </div>
+  <script src="herdr-preview://shell/yaml-toml-bundle.js"></script>
+  <script src="herdr-preview://shell/preview.js"></script>
+  <script src="herdr-preview://shell/notebook-code.js"></script>
+  <script src="herdr-preview://shell/data-views.js"></script>
+</body>
+</html>

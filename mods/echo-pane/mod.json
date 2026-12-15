@@ -1,0 +1,8 @@
+{
+  "place": "none",
+  "title": "Echo Pane Header",
+  "cloned_from": {
+    "name": "liquid-glass-preview-pane",
+    "version": "0.1.16"
+  }
+}

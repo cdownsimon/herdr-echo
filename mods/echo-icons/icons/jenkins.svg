@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g transform="translate(12.00,12.00) scale(1.259) translate(-12.00,-12.00)"><path d="M5.2 20C5.6 16.8 8.2 15.4 12 15.4C15.8 15.4 18.4 16.8 18.8 20Z"
+        fill="#9da8ba" fill-opacity="0.92" stroke="#9da8ba" stroke-width="1"/>
+      <polygon points="8.8,15.4 12,18.4 15.2,15.4" fill="#ffffff"/>
+      <ellipse cx="12.6" cy="9.4" rx="4.6" ry="5.4" fill="#f2d2b6" stroke="#14161d" stroke-opacity="0.45" stroke-width="1"/>
+      <path d="M7.8 9.2C7.8 7 8.8 5.2 10.6 4.4C9.4 5.6 9 7.2 9.2 9.8C8.4 9.8 7.8 9.6 7.8 9.2Z"
+        fill="#9da8ba"/>
+      <circle cx="8" cy="10.4" r="1.2" fill="#f2d2b6" stroke="#14161d" stroke-opacity="0.45" stroke-width="0.8"/>
+      <path d="M11.8 9.2Q12.5 8.5 13.2 9.2M14.6 9.2Q15.3 8.5 16 9.2" fill="none" stroke="#14161d" stroke-width="1.05" stroke-linecap="round"/>
+      <path d="M12.2 12.2Q13.7 13.2 15.4 12.2" fill="none" stroke="#14161d" stroke-width="1.2" stroke-linecap="round"/>
+      <polygon points="8.4,15.2 12,17.1 8.4,19" fill="#f2747e" stroke="#f07b67" stroke-width="0.7" stroke-linejoin="round"/>
+      <polygon points="15.6,15.2 12,17.1 15.6,19" fill="#f2747e" stroke="#f07b67" stroke-width="0.7" stroke-linejoin="round"/>
+      <circle cx="12" cy="17.1" r="1.25" fill="#f07b67"/></g></svg>

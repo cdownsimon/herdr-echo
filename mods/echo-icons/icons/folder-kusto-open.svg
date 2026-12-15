@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><defs>
+<linearGradient id="ft" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#9ed3f6"/><stop offset="1" stop-color="#54a6df"/></linearGradient>
+<linearGradient id="ff" x1="0.1" y1="0" x2="0.9" y2="1"><stop stop-color="#8ac5eb"/><stop offset="1" stop-color="#3d98d9"/></linearGradient>
+<linearGradient id="fs" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f0f5ff"/><stop offset="1" stop-color="#c0e5fc"/></linearGradient>
+<radialGradient id="fw" cx="47%" cy="44%" r="52%"><stop offset="0%" stop-color="#1a2330" stop-opacity="0.93"/><stop offset="54%" stop-color="#12151f" stop-opacity="0.86"/><stop offset="78%" stop-color="#12151f" stop-opacity="0.38"/><stop offset="100%" stop-color="#12151f" stop-opacity="0"/></radialGradient>
+</defs>
+<path d="M0.6 3.2C0.6 1.85 1.7 0.85 3.1 0.85h4.3c.72 0 1.38.34 1.78.92l.92 1.33h7.3c1.35 0 2.4 1.05 2.4 2.4v11.0c0 1.35-1.05 2.4-2.4 2.4H3.1c-1.4 0-2.5-1.05-2.5-2.4V3.2z" fill="url(#ft)"/>
+<path d="M1.6 4.8h16.6v11.6c0 .7-.55 1.2-1.2 1.2H2.8c-.65 0-1.2-.5-1.2-1.2V4.8z" fill="#090c14" fill-opacity="0.44"/>
+<path d="M2.3 3.7c0-.95.75-1.7 1.7-1.7h11.6c.95 0 1.7.75 1.7 1.7v5.4H2.3V3.7z" fill="url(#fs)" fill-opacity="0.96"/>
+<path d="M0.1 10.6C-0.1 9.35 0.8 8.3 2.05 8.3h16.3c1.25 0 2.15 1.05 1.9 2.3l-1.55 6.8c-.24 1.12-1.18 1.9-2.34 1.9H3.75c-1.16 0-2.1-.78-2.34-1.9L0.1 10.6z" fill="url(#ff)"/>
+<path d="M2.3 9.15h15.6" fill="none" stroke="#ffffff" stroke-opacity="0.68" stroke-width="0.95" stroke-linecap="round"/>
+<circle cx="14.7" cy="13.8" r="9.3" fill="url(#fw)"/>
+<g transform="translate(14.70,13.80) scale(0.762) translate(-12.12,-12.00)"><g transform="translate(12.00,12.00) scale(1.173) translate(-12.12,-11.75)"><path fill-rule="evenodd" d="M14.2 3.2A6.6 6.6 0 0 1 20.8 9.8A6.6 6.6 0 0 1 14.2 16.4H9.0A1.4 1.4 0 0 1 7.6 15.0V9.8A6.6 6.6 0 0 1 14.2 3.2ZM9.8 10.6h2.0v3.8H9.8v-3.8zm3.2-2.0h2.0v5.8h-2.0V8.6zm3.2-2.0h2.0v7.8h-2.0V6.6z"
+        fill="#5cb8f0" stroke="#589ce0" stroke-opacity="0.65" stroke-width="0.8" stroke-linejoin="round"/>
+      <rect x="3.2" y="12.8" width="3.2" height="3.2" rx="0.7" fill="#55c6e0"/>
+      <rect x="3.2" y="17.4" width="3.2" height="3.2" rx="0.7" fill="#589ce0"/>
+      <rect x="7.8" y="17.4" width="3.2" height="3.2" rx="0.7" fill="#5cb8f0"/>
+      <path d="M10.4 5.0a5.4 5.4 0 0 1 6.8-.4" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="0.85" stroke-linecap="round"/></g></g></svg>

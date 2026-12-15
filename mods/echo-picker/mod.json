@@ -1,0 +1,16 @@
+{
+  "place": "none",
+  "title": "Echo Search",
+  "overlay": {
+    "kind": "popup",
+    "at": "top",
+    "offset": 40,
+    "width": 640,
+    "height": 0.8,
+    "frame": "none"
+  },
+  "cloned_from": {
+    "name": "picker",
+    "version": "0.1.16"
+  }
+}

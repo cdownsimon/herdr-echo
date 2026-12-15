@@ -1,0 +1,21 @@
+{
+  "themeVariables": {
+    "fontFamily": "-apple-system, BlinkMacSystemFont, Inter, ui-sans-serif, sans-serif",
+    "fontSize": 13.5,
+    "primaryColor": "#232732",
+    "primaryBorderColor": "#4e586d",
+    "primaryTextColor": "#e9ebf0",
+    "lineColor": "#8b98b0",
+    "secondaryColor": "#1d212b",
+    "tertiaryColor": "#181b23",
+    "actorBkg": "#232732",
+    "actorBorder": "#4e586d",
+    "actorTextColor": "#e9ebf0",
+    "signalColor": "#8b98b0",
+    "signalTextColor": "#e9ebf0",
+    "noteBkgColor": "#262d3d",
+    "noteBorderColor": "#5a93d8",
+    "noteTextColor": "#e9ebf0",
+    "background": "transparent"
+  }
+}
