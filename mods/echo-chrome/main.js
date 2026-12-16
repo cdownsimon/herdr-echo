@@ -31,7 +31,6 @@ const TOOLBAR_IDS = ["tab-new", "sidebar-toggle", "inspector-toggle", "settings"
 const ACTION_DIVIDER_SPACE = ACTION_DIVIDER_WIDTH + 2 * ACTION_DIVIDER_MARGIN + CONTROL_GAP;
 const ACTIONS_WIDTH = 2 * CONTROL_INSET + TOOLBAR_IDS.length * INNER_CONTROL_SIZE
   + (TOOLBAR_IDS.length - 1) * CONTROL_GAP + 2 * ACTION_DIVIDER_SPACE;
-const SEARCH_WIDTH = 132;
 const NEW_MENU_WIDTH = 260;
 const RECHECK = 30000;
 const ACCESS = "com.apple.universalaccess";
@@ -157,14 +156,13 @@ export default class Chrome extends View {
     this.warmingAgents = new Set();
     this.warmAgentFailedAt = new Map();
     this.hoveredControl = null;
-    this.controlFocus = new Map(["command-center", "tab-new", "sidebar-toggle", "inspector-toggle",
+    this.controlFocus = new Map(["tab-new", "sidebar-toggle", "inspector-toggle",
       "settings", "minimize", "maximize", "close", "needs-you"].map(id => [id, cx.focus_handle()]));
     this.sidebarMaterial = new GlassTransition();
     if (this.role === "sidebar-header") {
       this.sidebarSurface = new SidebarSurface();
       return;
     }
-    this.commandMaterial = new GlassTransition();
     this.actionsMaterial = new GlassTransition();
     this.needsYouMaterial = new GlassTransition();
     this.pressLight = new PressLight();
@@ -328,7 +326,6 @@ export default class Chrome extends View {
     this.tabScroll?.release();
     this.inspectorSurface?.close();
     this.sidebarMaterial?.clear();
-    this.commandMaterial?.clear();
     this.actionsMaterial?.clear();
     this.needsYouMaterial?.clear();
     this.updateFade?.clear();
@@ -363,8 +360,7 @@ export default class Chrome extends View {
         onPress?.(event);
         if (capsuleId) {
           const zoom = safeZoom();
-          const fallbackWidth = id === "command-center" ? SEARCH_WIDTH - 2 * CONTROL_INSET : INNER_CONTROL_SIZE;
-          const buttonWidth = event.bounds?.width > 0 ? event.bounds.width / zoom : fallbackWidth;
+          const buttonWidth = event.bounds?.width > 0 ? event.bounds.width / zoom : INNER_CONTROL_SIZE;
           const pointer = event.local_position?.x ?? (event.position?.x - event.bounds?.x);
           const localX = Number.isFinite(pointer) ? pointer / zoom : buttonWidth / 2;
           this.pressLight.trigger(capsuleId, offset + localX, capsuleWidth ?? buttonWidth + 2 * CONTROL_INSET, cx);
@@ -445,23 +441,6 @@ export default class Chrome extends View {
     const light = this.pressLight.render(id, look, capsuleRadius);
     return material.render(id, group, t, capsuleRadius, "toolbar", "full", true).id(id)
       .when(light, el => el.child(light));
-  }
-
-  search(t, mat, look) {
-    const ink = this.hoveredControl === "command-center" ? t.foreground : t.muted;
-    const contents = h_flex().w_full().h(INNER_CONTROL_SIZE).pl(7).pr(3).gap(5).items_center()
-      .text_size(12).text_color(ink)
-      .child(svg("mods/echo-icons/ui/search.svg").size(13).flex_none().text_color(ink))
-      .child(div().flex_1().child("Search"))
-      // The control's transparent 2 px focus border also takes up layout space.
-      .child(h_flex().h(18).px(6).mr(-2).flex_none().items_center().justify_center().rounded(9)
-        .bg(mat.badge).text_size(10).text_color(t.muted).child("⌘P"));
-    const button = this.control(contents, t, "command-center", "Search",
-      () => run("echo-tabs.open-search"), { rounding: INNER_CONTROL_SIZE / 2, tip: "Search (⌘P)", trackHover: true,
-        capsuleId: "command-center-glass", capsuleWidth: SEARCH_WIDTH });
-    const group = h_flex().w_full().h(CONTROL_SIZE).p(CONTROL_INSET).items_center().child(button);
-    return this.toolbarCapsule(this.commandMaterial, "command-center-glass", group, t, look)
-      .h(CONTROL_SIZE).w(SEARCH_WIDTH).flex_none();
   }
 
   sidebarButton(t, mat, open, options = {}) {
@@ -572,7 +551,7 @@ export default class Chrome extends View {
       const toolbarHeight = findLayoutNode(root, "toolbar")?.size?.px ?? 38;
       const nativeButtons = appWindow()?.buttons ? 3 * INNER_CONTROL_SIZE + 2 * CONTROL_GAP + GROUP_GAP : 0;
       const at = anchor || (viewport ? {
-        x: viewport.width / scale - padding - nativeButtons - ACTIONS_WIDTH - GROUP_GAP - SEARCH_WIDTH - GROUP_GAP - NEEDS_YOU_WIDTH,
+        x: viewport.width / scale - padding - nativeButtons - ACTIONS_WIDTH - GROUP_GAP - NEEDS_YOU_WIDTH,
         y: padding + (toolbarHeight + CONTROL_SIZE) / 2 + 4,
       } : "pointer");
       closeChoosers();
@@ -617,7 +596,6 @@ export default class Chrome extends View {
       .child(sidebar).child(inspector)
       .child(divider("toolbar-settings-divider")).child(settingsButton);
     return h_flex().id("toolbar-controls").flex_none().items_center().gap(GROUP_GAP)
-      .child(this.search(t, mat, look))
       .child(this.toolbarCapsule(this.actionsMaterial, "toolbar-actions", actions, t, look, ACTIONS_RADIUS)
         .role("toolbar").accessibility_label("Workspace actions"));
   }

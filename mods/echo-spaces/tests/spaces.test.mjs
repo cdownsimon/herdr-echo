@@ -86,6 +86,12 @@ async function fixture({ dark = true, active = true, checking = true, host = {},
       PathBuilder: { fill: element, stroke: element },
     },
     "gpui-base": {
+      InputState: { new: () => ({
+        text: "", value() { return this.text; }, set_value(text) { this.text = text; },
+        on(event, fn) { this[event + "Handler"] = fn; },
+        focus() { this.focused = true; }, release() { this.released = true; },
+      }) },
+      Input: { new: element },
       h_flex: element,
       v_flex: element,
       Scrollbar: { vertical: element },
@@ -501,7 +507,201 @@ test("Top Pinned card shows only explicitly pinned agents (never Needs You / blo
   ui.view.close();
 });
 
-test("Workspaces header All | Active segmented filter hides empty inactive Spaces while preserving active and agent-bearing Spaces", async () => {
+test("search scopes counts before status, keeps ancestors and restores folds and scroll", async () => {
+  const ui = await fixture();
+  const { view, cx } = ui;
+  ui.settings.set("layout", "echo");
+  ui.settings.set("echo-spaces.filter", "active");
+  ui.agentList.push(
+    { address: "a", title: "Builder", space: "linked", tab: "t1", status: "working", pinned: true },
+    { address: "b", title: "Test", space: "other", tab: "t2", status: "working" },
+  );
+  ui.terminalList.push(
+    { address: "k", parent: "a", state: "live", name: "Helper", status: "idle" },
+    { address: "l", parent: "k", state: "live", name: "Worker", status: "idle" },
+    { address: "m", parent: "l", state: "live", name: "Review", status: "blocked" },
+  );
+  view.foldedTrees.add("main");
+  view.agentsList.folded.add("a");
+  view.edges.viewport = 50;
+  view.scroll.offset = () => ({ y: 20 });
+  let tree = ui.render();
+  const count = key => find(tree, "sidebar-filter-" + key).styles.accessibility_label[0];
+  const badge = key => find(tree, "sidebar-filter-" + key).childrenList.at(-1).styles;
+  assert.equal(count("working"), "Running (2)");
+  assert.equal(count("blocked"), "Needs You (1)");
+  assert.deepEqual(badge("working").text_color, [ui.t.ansi2]);
+  assert.deepEqual(badge("blocked").text_color, [ui.t.ansi3]);
+  assert.notDeepEqual(badge("working").bg, badge("blocked").bg);
+  assert.ok(!find(tree, "sidebar-filter-active"));
+  assert.equal(view.activeFilter(), "all");
+  view.search.set_value("LiNkEd");
+  tree = ui.render();
+  assert.equal(count("working"), "Running (1)");
+  assert.ok(find(tree, "space-main") && find(tree, "space-linked") && find(tree, "sub-m"));
+  assert.ok(!find(tree, "space-other"));
+  find(tree, "sidebar-filter-working").handlers.on_click({}, cx);
+  tree = ui.render();
+  assert.ok(find(tree, "working-activity-a"));
+  assert.equal(find(tree, "sub-m"), undefined);
+  find(tree, "sidebar-filter-blocked").handlers.on_click({}, cx);
+  tree = ui.render();
+  assert.equal(count("working"), "Running (1)");
+  assert.ok(!find(tree, "sidebar-radar"));
+  assert.ok(find(tree, "ag-a") && find(tree, "sub-k") && find(tree, "sub-l") && find(tree, "sub-m"));
+  view.search.set_value("review");
+  tree = ui.render();
+  assert.equal(count("working"), "Running (0)");
+  assert.equal(count("blocked"), "Needs You (1)");
+  assert.deepEqual(badge("working").text_color, [ui.t.foreground]);
+  assert.deepEqual(badge("working").bg, [ui.t.selected]);
+  assert.deepEqual(badge("blocked").text_color, [ui.t.ansi3]);
+  assert.deepEqual(ui.runs, []);
+  view.search.submitHandler({}, cx);
+  assert.equal(ui.overlays.at(-1).props.terminal, "m");
+  view.search.set_value("no such agent");
+  tree = ui.render();
+  assert.match(strings(find(tree, "sidebar-empty")), /No matches/);
+  find(tree, "sidebar-reset").handlers.on_click({}, cx);
+  assert.equal(view.search.value(), "");
+  assert.equal(view.activeFilter(), "blocked");
+  ui.terminalList.at(-1).status = "idle";
+  tree = ui.render();
+  assert.match(strings(find(tree, "sidebar-empty")), /No agents need you/);
+  find(tree, "sidebar-reset").handlers.on_click({}, cx);
+  tree = ui.render();
+  assert.equal(view.activeFilter(), "all");
+  assert.ok(view.foldedTrees.has("main") && view.agentsList.folded.has("a"));
+  assert.equal(find(tree, "filter-scroll-target").styles.top[0], 20);
+  view.close();
+  assert.ok(view.search.released);
+});
+
+test("global picker, keyboard navigation, responsive labels and exact large counts", async () => {
+  const ui = await fixture();
+  const { view, cx } = ui;
+  for (let i = 0; i < 11; i++) ui.agentList.push({ address: "a" + i, space: "main", status: "working" });
+  for (const width of [180, 199, 200, 244, 287, 288, 440]) {
+    view.edges.width = width;
+    const tree = ui.render();
+    const tabs = ["all", "working", "blocked"].map(id => find(tree, "sidebar-filter-" + id));
+    assert.equal(Math.round(tabs.reduce((sum, el) => sum + el.styles.w[0], 0)), width - 24);
+    assert.equal(find(tree, "filter-label-all").styles.opacity[0], Number(width >= 200));
+    assert.equal(find(tree, "filter-label-working").styles.opacity[0], Number(width >= 288));
+    assert.match(strings(tabs[1]), /9\+/);
+    assert.equal(tabs[1].styles.tooltip[0], "Running (11)");
+  }
+  const button = find(ui.render(), "command-center");
+  button.handlers.on_click({}, cx);
+  for (const keystroke of ["enter", "space"]) button.handlers.on_key_down({ keystroke }, cx);
+  button.handlers.on_key_down({ keystroke: "enter", is_held: true }, cx);
+  assert.deepEqual(ui.runs, Array.from({ length: 3 }, () => ["echo-tabs.open-search", undefined]));
+  view.search.set_value("main");
+  const tree = ui.render();
+  find(tree, "sidebar-search").childrenList[1].handlers.on_key_down({ key: "down" }, cx);
+  assert.ok(view.rowFocus.get("main").focused);
+  find(tree, "sidebar-filter-all").handlers.on_key_down({ key: "right" }, cx);
+  assert.equal(view.activeFilter(), "working");
+  ui.render().handlers.on_key_down({ key: "escape" }, cx);
+  assert.equal(view.search.value(), "");
+  assert.equal(view.activeFilter(), "working");
+  view.close();
+});
+
+test("filter drag lifts and interpolates at 2x zoom, committing only the release target", async () => {
+  const ui = await fixture({ host: { settings: () => ({ dark: true, zoom: 2 }) } });
+  const { cx, view } = ui;
+  const track = () => find(ui.render(), "sidebar-filter");
+  const pill = () => find(track(), "sidebar-filter-selection");
+  const [all, running] = track().childrenList.slice(1);
+  const [a, b] = [all, running].map(el => el.styles.w[0]);
+  const point = x => ({ position: { x: 100 + 2 * x }, local_position: { x: 2 * (x + 2) }, pressed_button: "left" });
+  const move = x => track().handlers.on_window_mouse_move(point(x), cx);
+  const release = x => track().handlers["on_window_mouse_up:left"](point(x), cx);
+  const center = a + b / 2;
+  running.handlers["on_mouse_down:left"]({ position: point(center).position, bounds: { x: 100 + 2 * a } }, cx);
+  assert.deepEqual(pill().styles.h, [26]);
+  assert.equal(find(track(), "sidebar-filter-working").styles.tooltip, undefined);
+  move(center - 3.9);
+  assert.deepEqual(pill().styles.left, [2]);
+  move((a / 2 + center) / 2);
+  assert.ok(Math.abs(pill().styles.left[0] - (2 + a / 2)) < 0.001);
+  assert.ok(Math.abs(pill().styles.w[0] - (a + b) / 2) < 0.001);
+  assert.equal(pill().springs.left.response, 90);
+  move(500);
+  assert.ok(Math.abs(pill().styles.left[0] - (2 + a + b)) < 0.001);
+  move(-10);
+  assert.deepEqual(pill().styles.left, [2]);
+  assert.ok(find(ui.render(), "space-other"));
+  assert.equal(view.activeFilter(), "all");
+  release(250);
+  running.handlers.on_click({}, cx);
+  assert.equal(view.activeFilter(), "blocked");
+  assert.deepEqual(pill().styles.h, [24]);
+  assert.equal(pill().springs.left.response, 230);
+  assert.equal(ui.writes.filter(k => k.endsWith(".filter")).length, 1);
+  view.close();
+});
+
+test("Escape reaches a filter drag started from the terminal and restores its pane", async () => {
+  const ui = await fixture();
+  ui.main.tabs[0].active = true;
+  ui.panes[0].pane = "main-pane";
+  const tab = find(ui.render(), "sidebar-filter-all");
+  tab.handlers["on_mouse_down:left"]({ position: { x: 40 }, local_position: { x: 20 } }, ui.cx);
+  find(ui.render(), "sidebar-filter").handlers.on_window_mouse_move({ pressed_button: "left", position: { x: 210 } }, ui.cx);
+  assert.ok(tab.styles.track_focus[0].is_focused(), "the sidebar must own the key path during a drag");
+  assert.ok(tab.styles.focus, "keyboard focus has a visible ring");
+  assert.equal(find(ui.render(), "sidebar-filter-all").styles.focus, undefined, "a drag shows only the moving pill");
+  ui.render().handlers.on_key_down({ key: "escape" }, ui.cx);
+  find(ui.render(), "sidebar-filter").handlers["on_window_mouse_up:left"]({ position: { x: 210 } }, ui.cx);
+  assert.equal(ui.view.activeFilter(), "all");
+  assert.deepEqual(JSON.parse(JSON.stringify(ui.runs.at(-1))), ["pane.focus", { pane: "main-pane" }]);
+  ui.view.close();
+});
+
+test("filter handles a fast reverse drag, cancellation, reduced motion and subsequent clicks", async () => {
+  let active = true;
+  const ui = await fixture({ host: { window: () => ({ active }) } });
+  const { cx, view } = ui;
+  const track = () => find(ui.render(), "sidebar-filter");
+  const press = rail => find(rail, "sidebar-filter-blocked").handlers["on_mouse_down:left"](
+    { position: { x: 240 }, local_position: { x: 30 } }, cx);
+  const release = rail => rail.handlers["on_window_mouse_up:left"]({ position: { x: 40 } }, cx);
+  view.setFilter("blocked", cx);
+  const rail = track();
+  press(rail);
+  release(rail);
+  assert.equal(view.activeFilter(), "all");
+  view.search.set_value("main");
+  for (const cancel of ["lost", "escape", "inactive", "resize"]) {
+    press(track());
+    track().handlers.on_window_mouse_move({ pressed_button: "left", position: { x: 155 } }, cx);
+    if (cancel === "escape") ui.render().handlers.on_key_down({ key: "escape" }, cx);
+    if (cancel === "inactive") active = false;
+    if (cancel === "lost") track().handlers.on_window_mouse_move({}, cx);
+    if (cancel === "resize") view.edges.width = 320;
+    release(track());
+    assert.equal(view.activeFilter(), "all", cancel);
+    assert.equal(view.search.value(), "main");
+    active = true;
+  }
+  ui.settings.set("echo.system", { reduceMotion: true });
+  press(track());
+  track().handlers.on_window_mouse_move({ pressed_button: "left", position: { x: 140 } }, cx);
+  const pill = find(track(), "sidebar-filter-selection");
+  assert.deepEqual(pill.styles.h, [24]);
+  assert.equal(pill.springs.left, undefined);
+  track().handlers["on_window_mouse_up:left"]({ position: { x: 140 } }, cx);
+  assert.equal(view.activeFilter(), "working");
+  press(track());
+  track().handlers["on_window_mouse_up:left"]({ position: { x: 240 } }, cx);
+  find(track(), "sidebar-filter-blocked").handlers.on_click({}, cx);
+  assert.equal(view.activeFilter(), "blocked");
+  view.close();
+});
+
+test("Running hides empty spaces and keeps the worktree path", async () => {
   const ui = await fixture({ checking: false });
   ui.agentList.push({ address: "ag-wt", space: "linked", space_name: "Linked", tab: "t-wt", pane: "p-wt", status: "working", title: "Task" });
   let tree = ui.render();
@@ -509,13 +709,12 @@ test("Workspaces header All | Active segmented filter hides empty inactive Space
   assert.ok(find(tree, "sidebar-filter-selection"));
   assert.ok(find(tree, "space-other"), "All mode shows empty inactive Space");
 
-  // Switch to Active mode -> Other (empty, inactive) hides; Main (active) & Linked (has agent) stay visible.
-  find(tree, "sidebar-filter-active").handlers.on_click({}, ui.cx);
-  assert.equal(ui.settings.get("echo-spaces.filter"), "active");
+  find(tree, "sidebar-filter-working").handlers.on_click({}, ui.cx);
+  assert.equal(ui.settings.get("echo-spaces.filter"), "working");
   tree = ui.render();
-  assert.equal(find(tree, "space-other"), undefined, "Active mode hides empty inactive Space");
-  assert.ok(find(tree, "space-main"), "Active mode keeps active Space");
-  assert.ok(find(tree, "space-linked"), "Active mode keeps Worktree with agent");
+  assert.equal(find(tree, "space-other"), undefined, "Running hides empty inactive Space");
+  assert.ok(find(tree, "space-main"), "Running keeps parent Space");
+  assert.ok(find(tree, "space-linked"), "Running keeps Worktree with agent");
 
   // Switch back to All -> Other reappears.
   find(tree, "sidebar-filter-all").handlers.on_click({}, ui.cx);
@@ -2226,8 +2425,10 @@ test("Unified sidebar keeps host calls O(1) across growing spaces and agents", a
     assert.equal(agentRows.length, expectedAgents);
     assert.equal(counts.setAgentOrder, 0, "unchanged agent order skips redundant setAgentOrder()");
     const springs = nodes.filter(n => Object.keys(n.springs ?? {}).length > 0);
-    // Only #space-selection and #sidebar-filter-selection use springs at rest (G1 uses pure GPU opacity crossfade).
-    assert.equal(springs.length, 2);
+    assert.deepEqual(springs.map(n => n.id).sort(), [
+      "filter-label-all", "filter-label-blocked", "filter-label-working", "sidebar-filter-all",
+      "sidebar-filter-blocked", "sidebar-filter-selection", "sidebar-filter-working", "space-selection",
+    ]);
     assert.equal(ui.view.agentsList.pinFades.size, 0, "unhovered agents defer pin Crossfade allocation");
     return { ...counts };
   };
@@ -3041,20 +3242,21 @@ test("QA regressions (Seams 1-6): P0 hidden-sidebar crash guard, scrollbar maxim
   ui.render();
   assert.equal(ui.view.folded.has("constructor"), false, "activating plain Space under folded Machine auto-unfolds Machine (#36)");
 
-  // 6. Seam 6 (#34, #42, #43): Active filter keyboard navigation stays within visible list; Left/Right fold Space & Agent; All|Active tabs focusable.
+  // 6. Seam 6 (#34, #42, #43): Running filter keyboard navigation stays within visible list; Left/Right fold Space & Agent; Filter tabs focusable.
   ui.main.active = true;
   ui.spaces.at(-1).active = false;
   ui.spaces.push({ id: "empty-idle", name: "EmptyIdle", folder: "/empty", tabs: [] });
   ui.view.git[ui.key("/empty")] = null;
   const fTabs = ui.render();
-  const activeTab = find(fTabs, "sidebar-filter-active");
-  assert.ok(activeTab.styles.track_focus && activeTab.styles.tab_stop?.[0], "Active filter tab is natively focusable (#42)");
+  const activeTab = find(fTabs, "sidebar-filter-working");
+  assert.ok(activeTab.styles.track_focus && activeTab.styles.tab_stop?.[0], "Running filter tab is natively focusable (#42)");
   activeTab.handlers.on_key_down({ keystroke: "enter" }, ui.cx);
   ui.render();
   ui.runs.length = 0;
   ui.view.navigate("next-space");
-  assert.notEqual(ui.runs.at(-1)?.[1]?.id, "empty-idle", "Active-filtered next-space skips hidden empty Spaces (#34)");
+  assert.notEqual(ui.runs.at(-1)?.[1]?.id, "empty-idle", "Running-filtered next-space skips hidden empty Spaces (#34)");
 
+  find(ui.render(), "sidebar-filter-all").handlers.on_click({}, ui.cx);
   // Left/Right arrow folds & unfolds Agent subagents (#42).
   const fKeys = ui.render();
   find(fKeys, "ag-ag-nar").handlers.on_key_down({ keystroke: "arrowleft" }, ui.cx);

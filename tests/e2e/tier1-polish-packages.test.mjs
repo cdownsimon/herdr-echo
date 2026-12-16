@@ -320,7 +320,7 @@ describe("Tier 1 Polish: U2–U5 Hover, Tabs Hierarchy, Alignment & Controls", (
     const sp = await env.mount("echo-spaces", {});
     const spTree = await sp.pumpLayout();
     assert.ok(find(spTree, "sidebar-filter-all").styles.cursor_pointer, "U5: #sidebar-filter-all must have .cursor_pointer()");
-    assert.ok(find(spTree, "sidebar-filter-active").styles.cursor_pointer, "U5: #sidebar-filter-active must have .cursor_pointer()");
+    assert.ok(find(spTree, "sidebar-filter-working").styles.cursor_pointer, "U5: #sidebar-filter-working must have .cursor_pointer()");
     assert.ok(find(spTree, "machine-add-").styles.cursor_pointer, "U5: #machine-add- must have .cursor_pointer()");
     sp.close();
   });

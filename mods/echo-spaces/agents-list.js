@@ -132,6 +132,8 @@ export const kidStatus = (k, listed) => {
   return s === "error" ? "blocked" : s === "done" || !s ? "idle" : s;
 };
 
+const subagentName = t => t.name || t.template || resolveProgram(t)?.name || t.address;
+
 const TRACKING = "echo-agents.";
 const MAX_GONE = 512;
 const HISTORY_MS = 30 * 86400000;
@@ -637,14 +639,14 @@ export default class AgentsList {
     }
 
     // Summary helper for collapsed Spaces / Machines: total top-level agents + most urgent status.
-    const summaryForSpaces = spaceIds => {
+    const summaryForSpaces = (spaceIds, groups = bySpace, statusOf = familyStatus) => {
       let count = 0, status = null;
       for (const sid of spaceIds) {
-        const group = bySpace.get(sid);
+        const group = groups.get(sid);
         if (!group?.length) continue;
         for (const a of group) {
           count++;
-          status = mostUrgent(status, familyStatus(a));
+          status = mostUrgent(status, statusOf(a));
         }
       }
       return { count, status };
@@ -656,6 +658,51 @@ export default class AgentsList {
       listed: this.listed, nested, shown, now, treeTitleOf, radarTitleOf,
       radarItems, summaryForSpaces,
     };
+  }
+
+  // Match individual addresses before adding ancestors. Pins and status rollups are alternate views of the same agents.
+  filterTree(snapshot, spaceList, query, mode) {
+    const { topAgents, trees, listed, treeTitleOf } = snapshot;
+    const counts = { working: 0, blocked: 0 };
+    snapshot.counts = counts;
+    const matches = new Set(), paths = new Set(), spaces = new Set();
+    const counted = new Set();
+    const includes = name => name?.toLowerCase().includes(query);
+    if (query) for (const space of spaceList) if (includes(space.name)) spaces.add(space.id);
+    const visit = (address, status) => {
+      if (counted.has(address)) return;
+      counted.add(address);
+      if (status === "working" || status === "blocked") counts[status]++;
+      if (mode === "all" || mode === status) matches.add(address);
+    };
+    for (const agent of topAgents) {
+      const whole = !query || spaces.has(agent.space) || includes(agent.space_name);
+      if (whole || includes(treeTitleOf(agent)) || includes(agent.title)) visit(agent.address, agent.status);
+      const children = trees.get(agent.address);
+      for (let i = children.length - 1; i >= 0; i--) {
+        const { t, parent } = children[i];
+        if (whole || includes(subagentName(t)) || includes(t.title)) visit(t.address, kidStatus(t, listed));
+        if (matches.has(t.address) || paths.has(t.address)) paths.add(parent);
+      }
+    }
+    if (!query && mode === "all") return;
+    snapshot.matches = matches;
+    snapshot.spaceMatches = mode === "all" ? spaces : new Set();
+    const keep = address => matches.has(address) || paths.has(address);
+    snapshot.radarItems = snapshot.radarItems.filter(item => matches.has(item.address));
+    snapshot.visibleAgents = new Map();
+    for (const [id, agents] of snapshot.bySpace) {
+      const visible = agents.filter(a => keep(a.address));
+      if (visible.length) snapshot.visibleAgents.set(id, visible);
+    }
+    snapshot.visibleChildren = address => trees.get(address).filter(({ t }) => keep(t.address));
+    if (mode !== "all") {
+      // A hidden blocked child must not turn its running parent's indicator into a warning.
+      snapshot.familyStatus = () => mode;
+      for (const item of snapshot.radarItems) item.status = mode;
+    }
+    const summarize = snapshot.summaryForSpaces;
+    snapshot.summaryForSpaces = ids => summarize(ids, snapshot.visibleAgents, snapshot.familyStatus);
   }
 
   trailing(t, state, since, now, own = state, pin = null, id, live = true, pinFade = null, reduced) {
@@ -931,6 +978,27 @@ export default class AgentsList {
     return live ? this.hints.attach(control, id, hint) : control;
   }
 
+  activateAgent(a) {
+    notifyToastVisit({ terminal: a.address, pane: a.pane, tab: a.tab, space: a.space });
+    selectWithInspector(a.space, "pane.focus", { pane: a.pane });
+  }
+
+  activateSubagent(terminal, space) {
+    const listedPane = this.listed.has(terminal.address)
+      ? panes().find(p => p.terminal === terminal.address) : null;
+    notifyToastVisit({
+      terminal: terminal.address,
+      pane: listedPane?.pane ?? null,
+      tab: listedPane?.tab ?? null,
+      space,
+    });
+    if (this.listed.has(terminal.address)) selectWithInspector(space, "pane.focus", { terminal: terminal.address });
+    else {
+      selectWithInspector(space);
+      openAgentPeek(terminal.address);
+    }
+  }
+
   renderAgentRow(entry, t, frame, host, { live = true, activeSpaceId, inlineSelection = false, compact = false, inDraggedSpace = false } = {}) {
     const { a, rowTitle, status, since, now, subs, childStatus, folded, selected, depth, height } = entry;
     const { look: rowLook, dark, active: winActive, reduced } = frame;
@@ -979,8 +1047,7 @@ export default class AgentsList {
     if (live) {
       const activate = () => {
         if (this.closed) return;
-        notifyToastVisit({ terminal: a.address, pane: a.pane, tab: a.tab, space: a.space });
-        selectWithInspector(a.space, "pane.focus", { pane: a.pane });
+        this.activateAgent(a);
       };
       row.cursor_pointer().role("button").aria_selected(isSelected).accessibility_label(rowTitle);
       if (focus) {
@@ -1041,7 +1108,7 @@ export default class AgentsList {
     const duplicate = Boolean(live && seenSubs?.has(terminal.address));
     if (live && seenSubs) seenSubs.add(terminal.address);
     const idSuffix = duplicate && owner ? `${owner}-${terminal.address}` : terminal.address;
-    const name = terminal.name || terminal.template || resolveProgram(terminal)?.name || terminal.address;
+    const name = subagentName(terminal);
     const focusKey = `sub:${terminal.address}`;
     const focus = live && !duplicate ? this.rowFocus?.get(focusKey) : null;
     const borderInset = focus ? 2 : 0;
@@ -1057,19 +1124,7 @@ export default class AgentsList {
     if (live) {
       const activate = () => {
         if (this.closed) return;
-        const listedPane = this.listed.has(terminal.address)
-          ? panes().find(p => p.terminal === terminal.address) : null;
-        notifyToastVisit({
-          terminal: terminal.address,
-          pane: listedPane?.pane ?? null,
-          tab: listedPane?.tab ?? null,
-          space,
-        });
-        if (this.listed.has(terminal.address)) selectWithInspector(space, "pane.focus", { terminal: terminal.address });
-        else {
-          selectWithInspector(space);
-          openAgentPeek(terminal.address);
-        }
+        this.activateSubagent(terminal, space);
       };
       row.role("button").aria_selected(isSelected).accessibility_label(name).cursor_pointer();
       if (focus) {

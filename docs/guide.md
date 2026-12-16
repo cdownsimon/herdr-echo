@@ -1,10 +1,20 @@
 # Using Echo
 
+## Find a workspace or agent
+
+Type in the sidebar to filter by workspace or agent name. Press ↓ to focus the first match, Return to open it or Escape to clear the query. **⌘P** opens global search even when the sidebar is hidden.
+
+Choose **All**, **Running** or **Needs You** below the search field. Drag across the filters and release to apply one, or press Escape during the drag to cancel. With a filter focused, use ← and → to switch. Green counts show running agents and amber counts show blocked agents. Counts follow the query across machines and include folded agents. Pinned agents count once.
+
+Clear the query and select **All** to restore your previous folds and scroll position.
+
+![Echo sidebar showing only agents that need attention](screenshots/needs-you.png)
+
 ## Keyboard shortcuts
 
 | Action | macOS |
 | --- | --- |
-| Search, Commands, Keybinds, Switch Layout | ⌘P, ⇧⌘P, ⌘/, ⇧⌘L |
+| Global search, Commands, Keybinds, Switch Layout | ⌘P, ⇧⌘P, ⌘/, ⇧⌘L |
 | New tab, close, rename tab, rename space | ⌘T, ⌘W, F2, ⇧F2 |
 | Split right, split down, toggle zoom | ⌘D, ⇧⌘D, ⇧⌘↩ |
 | Show Files, Source Control or Browser | ⌥⌘1, ⌥⌘2, ⌥⌘3 |

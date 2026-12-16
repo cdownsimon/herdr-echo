@@ -2,7 +2,7 @@
 <h1 align="center">Echo</h1>
 <p align="center">A workspace for Herdr on Apple Silicon Macs</p>
 
-Keep an eye on running agents, split a terminal, inspect a diff and open a local site in the same workspace. Each space remembers its inspector. The sidebar groups agents under their projects and brings blocked work to the top.
+Keep an eye on running agents, split a terminal, inspect a diff and open a local site in the same workspace. Each space remembers its inspector. Search workspaces and agents in the sidebar, then drag across **All**, **Running** and **Needs You** to narrow the list.
 
 ![Echo showing two terminals and a Git history in a sample project](preview.png)
 
@@ -21,7 +21,7 @@ Use an Apple Silicon Mac with [Herdr](https://herdr.dev/) running. Tested with H
    ./install.sh --dry-run
    ```
 
-3. Run `./install.sh`. It checks all 13 mods, backs up affected files, adds the `layout:echo` shortcuts and switches to Echo. Press **⌘P** to search or **⌥⌘1** to open Files.
+3. Run `./install.sh`. It checks all 13 mods, backs up affected files, adds the `layout:echo` shortcuts and switches to Echo. Press **⌘P** for global search or **⌥⌘1** to open Files.
 
 The default home is `~/.config/herdr-app`. A custom `HERDR_APP_HOME` must point to a running Herdr session. The installer stops on collisions. It leaves existing layouts and their shortcuts in place. **Herdr treats an edited keys.json as user-managed**, so future default shortcuts may need to be merged by hand.
 

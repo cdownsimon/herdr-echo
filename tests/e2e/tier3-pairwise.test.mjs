@@ -18,22 +18,22 @@ import {
 } from "./harness.mjs";
 
 describe("Tier 3 Pairwise: Cross-Mod Channels & Feature Interactions", () => {
-  it("Pair 1: echo-chrome Toolbar Search -> echo-tabs.open-search -> echo-picker PICKER_MODE/OPEN & live mode switch", async () => {
+  it("Pair 1: echo-spaces Sidebar Search -> echo-tabs.open-search -> echo-picker PICKER_MODE/OPEN & live mode switch", async () => {
     const env = createHostEnv({ autoMountOverlays: true });
-    const chrome = await env.mount("echo-chrome", {});
+    const sidebar = await env.mount("echo-spaces", {});
     const tabs = await env.mount("echo-tabs", {});
 
-    const cTree = await chrome.pumpLayout();
-    find(cTree, "command-center").handlers.on_click({}, chrome.cx);
+    const cTree = await sidebar.pumpLayout();
+    find(cTree, "command-center").handlers.on_click({}, sidebar.cx);
     await flushMicrotasks(8);
     assert.ok(
       env.ran.some(([cmd, args]) => cmd === "echo-tabs.open-search" && Object.keys(args ?? {}).length === 0),
-      "Pair 1: Toolbar Search must dispatch echo-tabs.open-search",
+      "Pair 1: Sidebar Search must dispatch echo-tabs.open-search",
     );
     await env.mountPendingOverlays();
 
     const picker = env.mountedByMod.get("echo-picker")?.[0];
-    assert.ok(picker, "Toolbar Search -> echo-tabs.open-search must mount echo-picker");
+    assert.ok(picker, "Sidebar Search -> echo-tabs.open-search must mount echo-picker");
     await picker.pumpLayout();
     assert.equal(env.store.get("echo-picker.overlay")?.mode, "search");
 
@@ -44,7 +44,7 @@ describe("Tier 3 Pairwise: Cross-Mod Channels & Feature Interactions", () => {
     const switchedTree = await picker.pumpLayout();
     assert.equal(strings(find(switchedTree, "picker-mode")), "Commands");
 
-    chrome.close();
+    sidebar.close();
     tabs.close();
   });
 

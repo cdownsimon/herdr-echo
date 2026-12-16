@@ -92,16 +92,15 @@ describe("Tier 2 Boundaries: Reduce Motion (0px movement, <=100ms fades)", () =>
       spacer.transitions?.width?.duration === 0 || spacer.springs?.width?.response === 0,
       "Reduce Motion must snap trafficRoom spacer width (duration === 0 or response === 0)",
     );
-    const lens1 = findAll(tree1, n => n.transitions?.top?.duration === 0 && n.transitions?.left?.duration === 0);
-    assert.ok(lens1.length > 0, "Reduce Motion must snap initial spaceLens top & left to duration 0");
-    assert.equal(lens1[0].styles.left?.[0], 3, "top-level spaceLens must start at concentric GROUP_PAD left: 3");
-
+    const checkLens = (tree, left) => {
+      const lens = find(tree, "space-selection");
+      assert.equal(lens.transitions.top?.duration, 0);
+      assert.equal(lens.transitions.left?.duration, 0);
+      assert.equal(lens.styles.left[0], left);
+    };
+    checkLens(tree1, 3);
     env.run("space.select", { id: "s2" });
-    const tree2 = spaces.render();
-    const lens = findAll(tree2, n => n.transitions?.top?.duration === 0 && n.transitions?.left?.duration === 0);
-    assert.ok(lens.length > 0, "Reduce Motion must snap spaceLens top & left to duration 0");
-    assert.equal(lens[0].transitions?.left?.duration, 0);
-    assert.equal(lens[0].styles.left?.[0], 14, "Reduce Motion must snap worktree spaceLens left from 3 to 14");
+    checkLens(spaces.render(), 14);
     chrome.close();
     spaces.close();
   });

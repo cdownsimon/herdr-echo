@@ -82,6 +82,8 @@ async function loadMod(env, source = SRC) {
       image: (source) => Object.assign(makeElement("image"), { source }),
     },
     "gpui-base": {
+      InputState: { new: () => ({ value: () => "", on() {}, release() {} }) },
+      Input: { new: el },
       v_flex: () => makeElement("v_flex"),
       h_flex: () => makeElement("h_flex"),
       Button: { new: (id) => Object.assign(makeElement("button"), { elementId: id }) },
@@ -1322,9 +1324,9 @@ test("U2/U5/M11/R4 Unified sidebar hover, filter cursor, collapse guide continui
 
   let r = v.render(env.cx);
   const filterAll = findById(r, "sidebar-filter-all");
-  const filterActive = findById(r, "sidebar-filter-active");
+  const filterRunning = findById(r, "sidebar-filter-working");
   assert.deepEqual(filterAll.styles.cursor_pointer, []);
-  assert.deepEqual(filterActive.styles.cursor_pointer, []);
+  assert.deepEqual(filterRunning.styles.cursor_pointer, []);
 
   // M11 FocusHandles, tab_stop, focusHalo, and enter/space activation
   const pRow = findById(r, "ag-p");
@@ -1422,7 +1424,7 @@ test("Unified sidebar never calls cx.focus_handle() during render(); allocates v
   };
 
   const v = await view(env);
-  assert.equal(allocated.length, 3, "init() allocates Space handle + All/Active filter tab handles");
+  assert.equal(allocated.length, 6, "init() allocates Space handle, search and reset actions and three filter tabs");
 
   env.agents.push(workingAgent("a", "Agent A"));
   env.terminals.push(
@@ -1430,13 +1432,13 @@ test("Unified sidebar never calls cx.focus_handle() during render(); allocates v
     { address: "k1", parent: "a", state: "live", status: "working", name: "Child 1" },
   );
   let frame = v.render(env.cx);
-  assert.equal(allocated.length, 3, "render() must not call cx.focus_handle()");
+  assert.equal(allocated.length, 6, "render() must not call cx.focus_handle()");
   assert.ok(v.agentsList.focusPrimeTimer, "missing keys schedule 0ms focusPrimeTimer");
 
   runAfter(env, 0);
   assert.equal(v.agentsList.focusPrimeTimer, null);
   assert.equal(notifies, 1);
-  assert.equal(allocated.length, 5);
+  assert.equal(allocated.length, 8);
   assert.ok(v.agentsList.rowFocus.has("ag:a"));
   assert.ok(v.agentsList.rowFocus.has("sub:k1"));
 

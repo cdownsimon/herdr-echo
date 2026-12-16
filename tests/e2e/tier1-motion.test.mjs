@@ -585,14 +585,14 @@ describe("Tier 1 Motion: #4 Sidebar Spaces spaceLens Glide & Drag Neighbor-Shift
     await env.advanceTimers(250);
     await flushMicrotasks(8);
     const tree1 = await inst.pumpLayout();
-    const lens1 = findAll(tree1, n => n.springs.top && n.springs.left)[0];
-    assert.ok(lens1, "echo-spaces must render a shared spaceLens with spring('top') and spring('left')");
+    const lens1 = find(tree1, "space-selection");
+    assert.ok(lens1?.springs.top && lens1.springs.left, "echo-spaces must render a shared spaceLens with spring('top') and spring('left')");
     assert.equal(lens1.styles.left?.[0], 3, "top-level space lens has concentric GROUP_PAD left: 3");
 
     // Switch to worktree child space s2
     env.run("space.select", { id: "s2" });
     const tree2 = inst.render();
-    const lens2 = findAll(tree2, n => n.springs.top && n.springs.left)[0];
+    const lens2 = find(tree2, "space-selection");
     assert.equal(lens2.styles.left?.[0], 14, "worktree child space lens must indent left by 14px (clear of vertical guide)");
     assert.ok((lens2.springs.top?.response ?? 0) > 0, "switching spaces must animate lens top");
     assert.ok((lens2.springs.left?.response ?? 0) > 0, "stepping into worktree must animate lens left");
@@ -612,17 +612,18 @@ describe("Tier 1 Motion: #4 Sidebar Spaces spaceLens Glide & Drag Neighbor-Shift
     list.handlers.on_scroll_wheel({ delta: { y: 40 } }, inst.cx);
     env.run("space.select", { id: "s2" });
     const tree2 = inst.render();
-    const lens = findAll(tree2, n => n.springs.top && n.springs.left)[0];
+    const lens = find(tree2, "space-selection");
     assert.ok(lens?.springs.top?.response === 0 || lens?.transitions.top?.duration === 0, "wheel scroll must snap lens");
 
     // Reduce motion snap
     env.store.set("echo.system", { reduceMotion: true });
     env.run("space.select", { id: "s1" });
     const tree3 = inst.render();
-    const lens3 = findAll(tree3, n =>
-      (n.transitions?.top?.duration === 0 || n.springs?.top?.response === 0)
-      && (n.transitions?.left?.duration === 0 || n.springs?.left?.response === 0));
-    assert.ok(lens3.length > 0, "Reduce Motion must snap spaceLens");
+    const lens3 = find(tree3, "space-selection");
+    for (const axis of ["top", "left"]) {
+      assert.ok(lens3.transitions[axis]?.duration === 0 || lens3.springs[axis]?.response === 0,
+        "Reduce Motion must snap spaceLens " + axis);
+    }
     inst.close();
   });
 
@@ -680,7 +681,7 @@ describe("Tier 1 Motion: #4 Sidebar Spaces spaceLens Glide & Drag Neighbor-Shift
     await inst.pumpLayout();
     env.spaces.reverse();
     const tree2 = inst.render();
-    const lens = findAll(tree2, n => n.springs.top && n.springs.left)[0];
+    const lens = find(tree2, "space-selection");
     assert.ok(lens, "spaceLens must exist as a shared sliding backdrop");
     assert.ok(lens.springs.top?.response === 0 || lens.transitions.top?.duration === 0, "reordering spaces must snap spaceLens");
     inst.close();

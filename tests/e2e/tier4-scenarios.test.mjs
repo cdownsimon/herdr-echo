@@ -270,13 +270,15 @@ describe("Tier 4 Scenarios: Real-World End-to-End Multi-Mod Workflows", () => {
     const inspTabs = await env.mount("echo-chrome", { role: "inspector-tabs" });
     const tabs = await env.mount("echo-tabs", {});
 
-    // 1) Toolbar search -> echo-tabs.open-search -> picker
+    // 1) Sidebar search -> echo-tabs.open-search -> picker
     const cTree1 = await chrome.pumpLayout();
-    find(cTree1, "command-center").handlers.on_click({}, chrome.cx);
+    const sidebar = await env.mount("echo-spaces", {});
+    find(await sidebar.pumpLayout(), "command-center").handlers.on_click({}, sidebar.cx);
+    sidebar.close();
     await flushMicrotasks(8);
     assert.ok(
       env.ran.some(([cmd, args]) => cmd === "echo-tabs.open-search" && Object.keys(args ?? {}).length === 0),
-      "Scenario 3: Toolbar Search must invoke echo-tabs.open-search",
+      "Scenario 3: Sidebar Search must invoke echo-tabs.open-search",
     );
     await env.mountPendingOverlays();
     assert.ok(env.mountedByMod.get("echo-picker")?.length > 0);

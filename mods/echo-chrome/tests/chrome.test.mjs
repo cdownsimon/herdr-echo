@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { read, element, find, strings, plain, fixture } from "./fixture.mjs";
 
 const selected = node => node.styles.aria_active_descendant !== undefined && node.styles.bg === undefined;
-const toolbarCapsules = ["command-center-glass", "needs-you-glass", "toolbar-actions"];
+const toolbarCapsules = ["needs-you-glass", "toolbar-actions"];
 
 test("the tight layout aligns the sidebar, tabs and inspector below the drag band", async () => {
   const ui = await fixture();
@@ -37,15 +37,7 @@ test("the tight layout aligns the sidebar, tabs and inspector below the drag ban
 test("the toolbar leaves room for the native controls with the sidebar hidden", async () => {
   const ui = await fixture();
 
-  const search = ui.node("command-center");
-  assert.deepEqual(search.styles.h, [24]);
-  assert.deepEqual(search.styles.rounded, [12]);
-  assert.match(strings(search), /Search.*⌘P/);
-  const searchFrame = ui.node("command-center-glass");
-  const keycap = search.childrenList.find(el => strings(el) === "⌘P");
-  assert.deepEqual([searchFrame.styles.w, searchFrame.childrenList[1].styles.p], [[132], [3]]);
-  assert.deepEqual([keycap.styles.h, keycap.styles.rounded, keycap.styles.px], [[18], [9], [6]]);
-  assert.equal(3 + search.styles.pr[0] + search.styles.border[0] + keycap.styles.mr[0], 6);
+  assert.equal(ui.node("command-center"), undefined);
   const cap = ui.renderSidebar();
   const capControls = find(cap, "sidebar-header-controls");
   assert.deepEqual(capControls.childrenList, []);
@@ -80,7 +72,7 @@ test("New Tab dismisses its hint and opens a content-sized popup at the button",
   const ui = await fixture();
   ui.data.set("echo-new-menu.agents", { "This Mac": [] });
   assert.deepEqual(ui.node("toolbar-controls").childrenList.map(node => node.id),
-    ["command-center-glass", "toolbar-actions"]);
+    ["toolbar-actions"]);
   const actions = ui.node("toolbar-actions");
   assert.deepEqual(actions.styles.rounded, [12]);
   assert.equal(actions.styles.shadow_sm, undefined);
@@ -116,17 +108,10 @@ test("New Tab dismisses its hint and opens a content-sized popup at the button",
   }
 });
 
-test("workspace title and the attention pill stay outside Search", async () => {
+test("workspace title remains when the last request clears", async () => {
   const ui = await fixture();
-  const button = ui.node("command-center");
   assert.match(strings(ui.node("workspace-title")), /Scratch A.*main · This Mac/);
   assert.equal(strings(ui.node("needs-you")).trim(), "1");
-  assert.deepEqual(button.styles.tab_stop, [true]);
-  assert.deepEqual(button.styles.accessibility_label, ["Search"]);
-  button.handlers.on_click({}, ui.cx);
-  for (const keystroke of ["enter", "space"]) button.handlers.on_key_down({ keystroke }, ui.cx);
-  button.handlers.on_key_down({ keystroke: "enter", is_held: true }, ui.cx);
-  assert.deepEqual(ui.commands, Array.from({ length: 3 }, () => ["echo-tabs.open-search", undefined]));
   ui.agents.length = 0;
   const fadingPill = ui.node("needs-you-glass");
   assert.deepEqual(fadingPill.styles.opacity, [0]);
@@ -155,7 +140,7 @@ test("toolbar presses bloom at the pointer in the owning capsule and fade", asyn
     assert.deepEqual(light(capsule).styles.overflow_hidden, []);
     assert.deepEqual([bloom(capsule).styles.left, bloom(capsule).styles.w, bloom(capsule).styles.opacity], [[x - 14], [28], [1]]);
   };
-  press("command-center", "command-center-glass", { position: { x: 140 }, bounds: { x: 100, width: 252 } }, 23);
+  press("tab-new", "toolbar-actions", { position: { x: 140 }, bounds: { x: 100, width: 48 } }, 23);
   const replacedTimers = ui.timers.slice(-2);
   for (const [button, x] of [["tab-new", 7], ["sidebar-toggle", 38], ["inspector-toggle", 64], ["settings", 95]]) {
     press(button, "toolbar-actions", { local_position: { x: 8 } }, x);
@@ -208,7 +193,6 @@ test("toolbar actions use one tab stop and rove on arrows, Home, End, focus and 
   ui.node("settings").handlers.on_click({}, ui.cx);
   assert.deepEqual(active(), ["settings"]);
   assert.deepEqual(ui.commands, [["app.settings", undefined]]);
-  assert.deepEqual(ui.node("command-center").styles.tab_stop, [true]);
   assert.deepEqual(ui.node("needs-you").styles.tab_stop, [true]);
 });
 
@@ -1382,7 +1366,7 @@ test("multiple waiting agents toggle one anchored chooser and reopen on the firs
   ui.look.zoom = 1.25;
   pill.handlers.on_key_down({ keystroke: "space" }, ui.cx);
   assert.equal(ui.data.get(needsOverlayKey), 3);
-  assert.deepEqual(ui.overlays[2].at, { x: 808 - ui.layout.padding - 84 - 118 - 8 - 132 - 8 - 304, y: 38 });
+  assert.deepEqual(ui.overlays[2].at, { x: 808 - ui.layout.padding - 84 - 118 - 8 - 304, y: 38 });
 });
 
 test("Needs You has concentric corners and staggers row arrival before an early exit fade", async () => {
@@ -1695,7 +1679,7 @@ test("U2 icon hover ink, P1 inspector tooltip, and non-sculpted needs-you fallba
   // Hovering icon buttons updates hoveredControl and child svg ink, while keeping ControlHints unsuppression.
   ui.sidebar.hidden = true;
   ui.inspector.hidden = true;
-  for (const id of ["sidebar-toggle", "inspector-toggle", "tab-new", "settings", "command-center"]) {
+  for (const id of ["sidebar-toggle", "inspector-toggle", "tab-new", "settings"]) {
     const btn = ui.node(id);
     const svgBefore = find(btn, id).childrenList.find(c => typeof c?.icon === "string");
     assert.notEqual(svgBefore.styles.text_color[0], "#foreground");

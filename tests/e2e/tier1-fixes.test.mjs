@@ -250,8 +250,8 @@ describe("Tier 1 Fixes: R4 Lifecycle close() Cleanup", () => {
   });
 });
 
-// ── R5: Palette, Toolbar Search & Non-Terminal open-mentioned ────────────────
-describe("Tier 1 Fixes: R5 Palette Routing, Toolbar Search & open-mentioned Fallback", () => {
+// ── R5: Palette, Sidebar Search & Non-Terminal open-mentioned ────────────────
+describe("Tier 1 Fixes: R5 Palette Routing, Sidebar Search & open-mentioned Fallback", () => {
   it("echo-picker/palette.js routes Close space through confirmation, dedupes 5 native cmds, and includes Request Find & Toggle Inspector", async () => {
     const env = createHostEnv();
     const inst = await env.mount("echo-picker", { overlay: "ov-pk" });
@@ -299,17 +299,17 @@ describe("Tier 1 Fixes: R5 Palette Routing, Toolbar Search & open-mentioned Fall
     pkBeh.close();
   });
 
-  it("echo-chrome Toolbar Search button dispatches echo-tabs.open-search instead of mod.open", async () => {
+  it("echo-spaces Sidebar Search button dispatches echo-tabs.open-search instead of mod.open", async () => {
     const env = createHostEnv();
-    const chrome = await env.mount("echo-chrome", {});
-    const tree = await chrome.pumpLayout();
+    const sidebar = await env.mount("echo-spaces", {});
+    const tree = await sidebar.pumpLayout();
     const searchBtn = find(tree, "command-center");
     assert.ok(searchBtn);
-    searchBtn.handlers.on_click({}, chrome.cx);
+    searchBtn.handlers.on_click({}, sidebar.cx);
 
     assert.deepEqual(plain(env.ran), [["echo-tabs.open-search", {}]],
-      "R5: Toolbar Search must dispatch echo-tabs.open-search");
-    chrome.close();
+      "R5: Sidebar Search must dispatch echo-tabs.open-search");
+    sidebar.close();
   });
 
   it("echo-tabs open-mentioned opens echo-files even when focused() is a non-terminal tab", async () => {

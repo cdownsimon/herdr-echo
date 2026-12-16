@@ -2248,7 +2248,7 @@ test("picker shortcuts switch modes on the mounted picker and toggle the active 
   assert.equal(env.store.get(openKey), null);
   assert.equal(env.store.get(modeKey), null);
 
-  // Toolbar Search registers the same session without a mode request.
+  // Sidebar Search registers the same session without a mode request.
   env.store.set(openKey, { overlay: "toolbar", mode: "search", session });
   await sendCommand(env, "open-search");
   assert.deepEqual(env.ran, [toggle, toggle, toggle]);

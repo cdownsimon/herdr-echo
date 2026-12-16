@@ -474,7 +474,8 @@ describe("Tier 5 Adversarial: Caveats & White-Box Edge Cases", () => {
     await flushMicrotasks(8);
     const tree = sp.render();
 
-    const filterBtn = find(tree, "sidebar-filter-active");
+    const filterBtn = find(tree, "sidebar-filter-working");
+    const search = find(tree, "command-center");
     const foldBtn = find(tree, "machine-fold-");
     const connectBtn = find(tree, "machine-connect-vps");
     const listViewport = find(tree, "glass-spaces-list-viewport");
@@ -484,6 +485,9 @@ describe("Tier 5 Adversarial: Caveats & White-Box Edge Cases", () => {
     sp.close();
     await flushMicrotasks(4);
 
+    const before = env.ran.length;
+    search.handlers.on_click({}, sp.cx);
+    assert.equal(env.ran.length, before);
     filterBtn.handlers.on_click?.({}, sp.cx);
     foldBtn.handlers.on_click?.({}, sp.cx);
     connectBtn.handlers.on_click?.({}, sp.cx);
@@ -495,7 +499,7 @@ describe("Tier 5 Adversarial: Caveats & White-Box Edge Cases", () => {
     assert.deepEqual(env.activeTimers(), [], "stale handlers after close() must not allocate timers");
   });
 
-  // Gap 3: echo-chrome post-close control() handlers (tab-new, sidebar-toggle, command-center)
+  // Gap 3: echo-chrome post-close control() handlers (tab-new, sidebar-toggle, settings)
   it("T5-13: echo-chrome ignores stale control() mouse_down/key_down/click/hover handlers after close()", async () => {
     const env = createHostEnv({
       spaces: [{ id: "s1", name: "Space 1", active: true, tabs: [{ id: "t1", name: "T1", active: true }] }],
@@ -506,8 +510,8 @@ describe("Tier 5 Adversarial: Caveats & White-Box Edge Cases", () => {
 
     const tabNew = find(tree, "tab-new");
     const sidebarToggle = find(tree, "sidebar-toggle");
-    const cmdCenter = find(tree, "command-center");
-    assert.ok(tabNew && sidebarToggle && cmdCenter, "chrome toolbar controls must render");
+    const settings = find(tree, "settings");
+    assert.ok(tabNew && sidebarToggle && settings, "chrome toolbar controls must render");
 
     ch.close();
     await flushMicrotasks(4);
@@ -519,8 +523,8 @@ describe("Tier 5 Adversarial: Caveats & White-Box Edge Cases", () => {
     tabNew.handlers.on_click?.({}, ch.cx);
     sidebarToggle.handlers.on_key_down?.({ keystroke: "enter", is_held: false }, ch.cx);
     sidebarToggle.handlers.on_click?.({}, ch.cx);
-    cmdCenter.handlers.on_hover?.(true, ch.cx);
-    cmdCenter.handlers.on_click?.({}, ch.cx);
+    settings.handlers.on_hover?.(true, ch.cx);
+    settings.handlers.on_click?.({}, ch.cx);
 
     assert.equal(env.ran.length, ranBefore, "stale chrome clicks/keys after close() must not run commands");
     assert.equal(env.overlays.length, 0, "stale tab-new click after close() must not open new-menu");

@@ -5,7 +5,7 @@
 // gliding selection lens, and a Pinned Radar card at the top.
 
 import { View, div, svg } from "gpui-kit";
-import { v_flex, h_flex, ScrollHandle, Scrollbar } from "gpui-base";
+import { v_flex, h_flex, Input, InputState, ScrollHandle, Scrollbar } from "gpui-base";
 import {
   agents, appHome, checking, focused, nextCommand, props, readTextFile, spaces,
   machines, panes, run, openOverlay, shared, setShared, watchFolder, window as appWindow,
@@ -16,7 +16,7 @@ import {
   glassMaterial, GlassTransition, hierarchyFill, isScrollThumbActive, menuInset, palette, pillScrollbar,
   radius, recessedTrack, reduceMotion, RefreshRows, runTerminal, safeZoom, travelSpring, SidebarSurface,
   sidebarBlocked, sidebarMotionKey, stopScrollThumbs, trackScrollThumb, WORKTREE_PARENTS,
-  ScrollEdges, clearScrollHover, scrollHover, scrollBottomInset, scrollCornerInset, scrollSideInset,
+  ScrollEdges, scrollToItem, clearScrollHover, scrollHover, scrollBottomInset, scrollCornerInset, scrollSideInset,
   scrollTopInset, setScrollbarHover, selectWithInspector, SpaceHover, spaceLens, springMotion, renderLook,
 } from "./hig-ui.js";
 
@@ -64,7 +64,15 @@ const groupGap = (row, hasPreceding = true) =>
 const rowHeight = ({ tree }) => (tree ? WORKTREE_HEIGHT : SPACE_HEIGHT);
 const DRAG_THRESHOLD = 6;
 const NEIGHBOR_SPRING = { response: 220, damping: 0.85 };
+const FILTERS = [
+  { id: "all", label: "All", icon: "grid", width: 56, text: 20 },
+  { id: "working", label: "Running", icon: "pulse", width: 98, text: 51 },
+  { id: "blocked", label: "Needs You", icon: "warning", width: 110, text: 65 },
+];
 const FILTER_KEY = "echo-spaces.filter";
+const SEGMENT_SPRING = { response: 230, damping: 1.0 };
+const SCRUB_SPRING = { response: 90, damping: 0.98 };
+const LIFT_SPRING = { response: 170, damping: 0.84 };
 const FOLDED_SPACES_KEY = "echo-spaces.spaces.folded";
 
 function insideBounds(pos, bounds) {
@@ -298,7 +306,24 @@ export default class Spaces extends View {
     // worktree appears under its repo instead of jumping there.
     this.shown = new Set(spaces().map(s => s.id));
     this.keyboardModality = false;
-    this.filterFocus = { all: cx?.focus_handle?.(), active: cx?.focus_handle?.() };
+    this.filterFocus = Object.fromEntries(FILTERS.map(({ id }) => [id, cx?.focus_handle?.()]));
+    this.searchFocus = cx?.focus_handle?.();
+    this.resetFocus = cx?.focus_handle?.();
+    this.search = InputState.new({ placeholder: "Search" });
+    this.search.on("change", (_e, c) => { if (!this.closed) c.notify(); });
+    this.search.on("submit", () => {
+      if (this.closed || !this.firstMatch || sidebarBlocked()
+          || this.filterKey !== this.activeFilter() + ":" + this.search.value().trim().toLowerCase()) return;
+      const { kind, data } = this.firstMatch;
+      if (kind === "agent") this.agentsList.activateAgent(data.a);
+      else if (kind === "subagent") this.agentsList.activateSubagent(data.terminal, data.space);
+      else selectWithInspector(data.w.id);
+    });
+    for (const event of ["focus", "blur"]) this.search.on(event, (_e, c) => {
+      if (this.closed) return;
+      this.searchFocused = event === "focus";
+      c.notify();
+    });
     this.inspectorHover = new SpaceHover();
     this.hoveredSlotKey = null;
     this.rowFocus = new Map();
@@ -315,7 +340,6 @@ export default class Spaces extends View {
     this.reveal = new SmoothReveal({ scrollId: "glass-spaces-list", targetId: "space-target", progressId: "space-progress", targetIndex: 0 });
     this.lastCheckNewAt = Date.now();
     this.hasRendered = false;
-    this.filterMode = shared(FILTER_KEY) === "active" ? "active" : "all";
     this.activeAt = -1;
     this.machines = [];
     this.machineOs = loadMachineOs();
@@ -375,7 +399,7 @@ export default class Spaces extends View {
       const all = spaces();
       const byId = new Map(all.map(space => [space.id, space]));
       const order = shared(SPACE_ORDER);
-      const filtered = !index && this.activeFilter() === "active";
+      const filtered = !index && (this.activeFilter() !== "all" || Boolean(this.search?.value().trim()));
       const visible = Array.isArray(order) ? order : [];
       const ranked = filtered ? this.nextOrder?.visible ?? visible : [...visible, ...byId.keys()];
       const list = [...new Set(ranked)].map(id => byId.get(id)).filter(Boolean);
@@ -457,6 +481,7 @@ export default class Spaces extends View {
     this.hoverSlotState = [null, null];
     this.guidePoses?.clear?.();
     this.pointerFocusSpace = null;
+    this.filterScrub = null;
     this.dragAnchor = null;
     this.dragTargets = null;
     this.dragSettleUntil = 0;
@@ -477,6 +502,10 @@ export default class Spaces extends View {
     this.rowFocus?.clear?.();
     for (const handle of Object.values(this.filterFocus ?? {})) handle?.release?.();
     this.filterFocus = null;
+    this.searchFocus?.release?.();
+    this.resetFocus?.release?.();
+    this.search?.release();
+    this.firstMatch = null;
     this.agentsList?.close?.();
   }
 
@@ -599,7 +628,13 @@ export default class Spaces extends View {
     try { localStorage.setItem(MACHINE_OS_KEY, JSON.stringify(Object.fromEntries(this.machineOs))); } catch {}
   }
 
+  saveFoldedMachines() {
+    if (this.unfiltered) return;
+    try { localStorage.setItem("echo-spaces.machines.folded", JSON.stringify([...this.folded])); } catch {}
+  }
+
   saveFoldedSpaces() {
+    if (this.unfiltered) return;
     try { localStorage.setItem(FOLDED_SPACES_KEY, JSON.stringify([...this.foldedTrees])); } catch {}
   }
 
@@ -682,7 +717,7 @@ export default class Spaces extends View {
         await ask(args);
         if (this.closed) return;
         this.folded.delete(name);
-        localStorage.setItem("echo-spaces.machines.folded", JSON.stringify([...this.folded]));
+        this.saveFoldedMachines();
         delete this.reconnecting[name];
       } catch (e) {
         if (this.closed) return;
@@ -791,7 +826,7 @@ export default class Spaces extends View {
 
   unfoldMachine(machine) {
     if (!this.folded.delete(machine)) return;
-    try { localStorage.setItem("echo-spaces.machines.folded", JSON.stringify([...this.folded])); } catch {}
+    this.saveFoldedMachines();
   }
 
   unfoldForAgent(spaceId, ownerAddress, targetAddress, isDeep = false) {
@@ -904,16 +939,37 @@ export default class Spaces extends View {
 
   activeFilter() {
     const stored = shared(FILTER_KEY);
-    if (stored === "active" || stored === "all") {
-      this.filterMode = stored;
-      return stored;
+    return stored === "working" || stored === "blocked" ? stored : "all";
+  }
+
+  // Filtered views get temporary disclosures. Clearing the last constraint restores the original viewport.
+  syncFilter(query, mode) {
+    const key = mode + ":" + query;
+    if (key === this.filterKey) return;
+    this.filterKey = key;
+    const filtering = query || mode !== "all";
+    if (!filtering && !this.unfiltered) return;
+    this.reveal.interrupt();
+    if (filtering) {
+      this.unfiltered ??= {
+        machines: this.folded, spaces: this.foldedTrees, agents: this.agentsList.folded,
+        offset: Math.abs(this.scroll.offset()?.y ?? this.edges.offset),
+      };
+      this.folded = new Set();
+      this.foldedTrees = new Set();
+      this.agentsList.folded = new Set();
+      this.filterOffset = 0;
+    } else {
+      this.folded = this.unfiltered.machines;
+      this.foldedTrees = this.unfiltered.spaces;
+      this.agentsList.folded = this.unfiltered.agents;
+      this.filterOffset = this.unfiltered.offset;
+      this.unfiltered = null;
     }
-    return this.filterMode === "active" ? "active" : "all";
   }
 
   setFilter(mode, cx, keyboard = false) {
     if (this.closed || mode === this.activeFilter()) return;
-    this.filterMode = mode;
     setShared(FILTER_KEY, mode);
     if (!keyboard) this.restorePaneFocus();
     cx.notify();
@@ -980,8 +1036,7 @@ export default class Spaces extends View {
         || sp.some(s => (s.machine ?? null) === m && !this.shown.has(s.id));
     };
 
-    const filter = this.activeFilter();
-    const { bySpace, trees, familyStatus, descendantStatus, listed, now, treeTitleOf, summaryForSpaces } = snapshot;
+    const { visibleAgents: bySpace = snapshot.bySpace, trees, familyStatus, descendantStatus, listed, now, treeTitleOf, summaryForSpaces } = snapshot;
     const placedSpaces = new Set(allVisibleSpaces.map(r => r.w.id));
     const agentOrder = new Set();
     const addFamily = ({ address }) => {
@@ -995,9 +1050,9 @@ export default class Spaces extends View {
     for (const item of snapshot.radarItems) focusKeys.push(`radar:${item.address}`);
 
     const pushAgentFamily = (out, agent, baseDepth, ownerSpaceId, ownerRootSpaceId) => {
-      const subs = trees.get(agent.address) ?? [];
+      const subs = snapshot.visibleChildren?.(agent.address) ?? trees.get(agent.address) ?? [];
       const folded = this.agentsList.folded.has(agent.address);
-      const showDeep = this.agentsList.deepFamilies.has(agent.address);
+      const showDeep = Boolean(snapshot.matches) || this.agentsList.deepFamilies.has(agent.address);
       const childStatus = descendantStatus.get(agent.address);
       const rowTitle = treeTitleOf(agent);
       const height = baseDepth === 2 ? AGENT_HEIGHT : WORKTREE_AGENT_HEIGHT;
@@ -1050,7 +1105,7 @@ export default class Spaces extends View {
         });
       }
       const hidden = subs.filter(child => child.depth > 2).length;
-      if (hidden > 0) {
+      if (hidden > 0 && !snapshot.matches) {
         focusKeys.push(`more:${agent.address}`);
         out.push({
           key: `more:${agent.address}`,
@@ -1098,6 +1153,7 @@ export default class Spaces extends View {
     });
 
     const result = [];
+    const visibleSpace = row => !snapshot.matches || bySpace.has(row.w.id) || snapshot.spaceMatches.has(row.w.id);
     const machineList = [null, ...remote];
     for (const m of machineList) {
       // The empty machine name is reserved for this computer so peers named "null" or "local" never collide.
@@ -1106,6 +1162,11 @@ export default class Spaces extends View {
       const focusedMachine = m === activeMachine;
       const mineRoots = main.filter(r => (r.w.machine ?? null) === m);
       const allMachineSpaceIds = mineRoots.flatMap(r => [r.w.id, ...(childrenByParent.get(r.w.id) ?? []).map(k => k.w.id)]);
+      for (const id of allMachineSpaceIds) snapshot.bySpace.get(id)?.forEach(addFamily);
+      const visibleRoots = snapshot.matches
+        ? mineRoots.filter(row => visibleSpace(row) || childrenByParent.get(row.w.id)?.some(visibleSpace))
+        : mineRoots;
+      if (snapshot.matches && !visibleRoots.length) continue;
       const repair = m !== null && Object.hasOwn(this.reconnecting, m) ? this.reconnecting[m] : null;
       const machine = this.machines.find(k => k.name === m) ?? repair?.machine;
       const rebuilt = this.rebuilt(machine) || !!repair;
@@ -1116,7 +1177,7 @@ export default class Spaces extends View {
       const disclosure = folded ? `Show Spaces on ${name}` : `Hide Spaces on ${name}`;
       const toggle = cx => {
         if (!this.folded.delete(m)) this.folded.add(m);
-        try { localStorage.setItem("echo-spaces.machines.folded", JSON.stringify([...this.folded])); } catch {}
+        this.saveFoldedMachines();
         cx.notify();
       };
       const state = machine?.state ?? "offline";
@@ -1212,18 +1273,7 @@ export default class Spaces extends View {
           label: login,
         }));
       }
-      // Keyboard navigation follows the full tree regardless of which rows are folded.
-      for (const id of allMachineSpaceIds) bySpace.get(id)?.forEach(addFamily);
       if (folded) continue;
-
-      const visibleRoots = filter === "active"
-        ? mineRoots.filter(root => {
-            if (root.w.active || (bySpace.get(root.w.id)?.length ?? 0) > 0) return true;
-            const kids = childrenByParent.get(root.w.id) ?? [];
-            return kids.some(kid => kid.w.active || (bySpace.get(kid.w.id)?.length ?? 0) > 0);
-          })
-        : mineRoots;
-
       if (!visibleRoots.length) {
         if (loading(m)) result.push(loadingRow(key));
         continue;
@@ -1232,9 +1282,7 @@ export default class Spaces extends View {
       for (const root of visibleRoots) {
         const directAgents = bySpace.get(root.w.id) ?? [];
         const allKids = childrenByParent.get(root.w.id) ?? [];
-        const kids = filter === "active"
-          ? allKids.filter(kid => kid.w.active || (bySpace.get(kid.w.id)?.length ?? 0) > 0)
-          : allKids;
+        const kids = snapshot.matches ? allKids.filter(visibleSpace) : allKids;
         const hasChildren = directAgents.length > 0 || kids.length > 0;
         const spaceFolded = hasChildren && this.foldedTrees.has(root.w.id);
         const rollup = spaceFolded
@@ -1355,7 +1403,8 @@ export default class Spaces extends View {
   }
 
   restorePaneFocus(spaceId) {
-    if (Object.values(this.filterFocus).some(handle => handle?.is_focused?.())
+    if (this.searchFocused || this.searchFocus?.is_focused?.() || this.resetFocus?.is_focused?.()
+        || Object.values(this.filterFocus).some(handle => handle?.is_focused?.())
         || [...this.rowFocus.values()].some(handle => handle?.is_focused?.())) focusMainPane(spaceId);
     else this.agentsList.restorePaneFocus();
   }
@@ -1647,46 +1696,180 @@ export default class Spaces extends View {
     cx?.notify?.();
   }
 
-  renderFilterToggle(t, frame, cx) {
-    const active = this.activeFilter() === "active";
-    const segW = 38, height = 20;
-    const track = recessedTrack(
-      h_flex().id("sidebar-filter").h(height).flex_none().p(2).gap(2).items_center().role("tab_list"),
-      t, height / 2, frame.look,
-    );
-    const thumb = crystalPill(
-      div().id("sidebar-filter-selection").absolute().top(2).left(2 + (active ? segW + 2 : 0)).w(segW).h(height - 4),
-      t, height / 2 - 2, { look: frame.look },
-    );
-    track.child(springMotion(thumb, "left", { response: 230, damping: 1.0 }, frame.reduced, frame.reduced));
-    for (const [id, label, tip] of [["all", "All", "Show all spaces"], ["active", "Active", "Show spaces with agents"]]) {
-      const isSelected = (id === "active") === active;
-      const focus = this.filterFocus[id];
-      track.child(
-        h_flex().id(`sidebar-filter-${id}`).relative().w(segW).h(height - 4).flex_none()
-          .items_center().justify_center().rounded(height / 2 - 2)
-          .role("tab").aria_selected(isSelected).accessibility_label(label).tooltip(tip).cursor_pointer()
-          .text_size(10).when(isSelected, el => el.font_semibold().text_color(t.foreground))
-          .when(!isSelected, el => el.font_medium().text_color(t.muted).hover(s => s.text_color(t.foreground)))
-          .when(Boolean(focus), el => el.track_focus(focus).tab_stop(true)
-            .focus(s => s.border_1().border_color(contrastSafeFocusColor(t, frame.look))))
-          .on_key_down((e, c) => {
-            if (this.closed) return;
-            this.setKeyboardModality(true, c);
-            const key = (e.keystroke ?? e.key)?.replace(/^arrow/, "");
-            if (!["left", "right", "enter", "space"].includes(key)) return;
-            c.stop_propagation?.();
-            const next = key === "left" ? "all" : key === "right" ? "active" : id;
-            this.filterFocus[next]?.focus?.();
-            this.setFilter(next, c, true);
-          })
-          .on_click((_e, c) => {
-            this.keyboardModality = false;
-            this.setFilter(id, c ?? cx);
-          })
-          .child(label),
-      );
+  clearSearch(cx) {
+    if (this.closed) return;
+    this.search.set_value("");
+    this.search.focus();
+    cx.notify();
+  }
+
+  renderSearch(t, frame) {
+    const clear = Boolean(this.search.value());
+    const label = clear ? "Clear search" : "Search tabs, spaces and agents (⌘P)";
+    const activate = (_e, cx) => {
+      if (this.closed || sidebarBlocked()) return;
+      cx.stop_propagation();
+      if (clear) this.clearSearch(cx);
+      else run("echo-tabs.open-search");
+    };
+    const action = h_flex().id(clear ? "sidebar-clear" : "command-center").h(20).px(6).rounded(10)
+      .items_center().justify_center().flex_none().cursor_pointer().role("button").accessibility_label(label).tooltip(label)
+      .text_size(10).text_color(t.muted).bg(glassMaterial(t, frame.look).badge)
+      .hover(s => s.text_color(t.foreground).bg(t.hover))
+      .when(Boolean(this.searchFocus), el => el.track_focus(this.searchFocus).tab_stop(true)
+        .focus(s => s.border_1().border_color(contrastSafeFocusColor(t, frame.look))))
+      .on_click(activate).on_key_down((e, c) => {
+        if (!e.is_held && ["enter", "space"].includes(e.keystroke ?? e.key)) activate(e, c);
+      })
+      .child(clear ? svg("mods/echo-icons/ui/x.svg").size(12) : "⌘P");
+    return recessedTrack(h_flex().id("sidebar-search").h(28).flex_none().pl(8).pr(4).gap(6).items_center(), t, 10, frame.look)
+      .border_1().border_color(this.searchFocused ? contrastSafeFocusColor(t, frame.look) : t.border)
+      .child(svg("mods/echo-icons/ui/search.svg").size(13).flex_none().text_color(t.muted))
+      .child(div().flex_1().min_w(0).h_full()
+        .on_key_down((e, c) => {
+          if (this.closed || !this.firstMatch || !["down", "arrowdown"].includes(e.keystroke ?? e.key)) return;
+          const { kind, key } = this.firstMatch;
+          const focus = (kind === "space" ? this.rowFocus : this.agentsList.rowFocus).get(key);
+          if (!focus) return;
+          c.stop_propagation();
+          this.setKeyboardModality(true, c);
+          focus.focus();
+        })
+        .child(Input.new(this.search).size_full().text_size(12).text_color(t.foreground)
+          .accessibility_label("Search workspaces and agents")))
+      .child(action);
+  }
+
+  cancelFilterDrag() {
+    const drag = this.filterScrub;
+    this.filterScrub = null;
+    this.suppressFilterClick = true;
+    if (drag.focus?.is_focused?.()) this.restorePaneFocus();
+  }
+
+  renderFilterToggle(t, frame, mode, counts) {
+    const width = this.edges.width || 244;
+    const compact = width < 200, wide = width >= 288;
+    const labels = FILTERS.map(item => wide || (!compact && item.id === mode));
+    const widths = FILTERS.map((item, i) => labels[i] ? item.width : i ? 44 : 30);
+    const extra = (width - OUTER_LEFT - OUTER_RIGHT - 4 - widths.reduce((a, b) => a + b)) / widths.length;
+    let x = 2;
+    const segments = widths.map(w => {
+      const left = x;
+      x += w + extra;
+      return { left, width: w + extra, center: (left + x) / 2 };
+    });
+    const selected = FILTERS.findIndex(item => item.id === mode);
+    const { zoom, reduced } = frame;
+    const pending = this.filterScrub;
+    if (pending && (!frame.active || pending.mode !== mode || pending.width !== width || pending.zoom !== zoom)) {
+      this.cancelFilterDrag();
     }
+    const scrub = this.filterScrub;
+    // Keep labels and the tree fixed until release. Interpolate the lens between unequal tab centers.
+    const follow = (drag, event) => {
+      const dx = (event.position?.x - drag.startX) / zoom;
+      if (!Number.isFinite(dx) || (!drag.pill && Math.abs(dx) < 4)) return false;
+      const pointer = Number.isFinite(event.local_position?.x) ? event.local_position.x / zoom : drag.origin + dx;
+      if (drag.pointer === pointer) return false;
+      drag.pointer = pointer;
+      const target = segments.findIndex(s => pointer < s.left + s.width);
+      drag.target = target < 0 ? segments.length - 1 : target;
+      const right = segments.findIndex(s => pointer < s.center);
+      if (reduced || right <= 0) {
+        drag.pill = segments[drag.target];
+      } else {
+        const a = segments[right - 1], b = segments[right];
+        const fraction = (pointer - a.center) / (b.center - a.center);
+        drag.pill = { left: a.left + (b.left - a.left) * fraction, width: a.width + (b.width - a.width) * fraction };
+      }
+      this.suppressFilterClick = true;
+      return true;
+    };
+    const spring = (el, prop, motion = SEGMENT_SPRING) => springMotion(el, prop, motion, reduced, reduced);
+    const track = recessedTrack(h_flex().id("sidebar-filter").h(28).flex_none().p(2).items_center()
+      .role("tab_list").accessibility_label("Filter workspaces"), t, 14, frame.look)
+      .when(Boolean(scrub), el => el.on_window_mouse_move((event, c) => {
+        if (this.closed || this.filterScrub !== scrub) return;
+        if (event.pressed_button !== "left" || !activeWindow()) {
+          this.cancelFilterDrag();
+          c.notify();
+        } else {
+          const firstMove = !scrub.pill;
+          if (!follow(scrub, event)) return;
+          // Escape travels the focus path. Keep an active search input in that path.
+          if (firstMove && !this.searchFocused) scrub.focus?.focus?.();
+          c.notify();
+        }
+      }))
+      .on_window_mouse_up("left", (event, c) => {
+        const drag = this.filterScrub;
+        if (this.closed || !drag) return;
+        const valid = activeWindow() && !sidebarBlocked() && drag.mode === this.activeFilter();
+        if (valid) follow(drag, event);
+        if (!valid || (drag.pill && FILTERS[drag.target].id === drag.mode)) this.cancelFilterDrag();
+        else {
+          this.filterScrub = null;
+          if (drag.pill) this.setFilter(FILTERS[drag.target].id, c);
+        }
+        c.notify();
+      });
+    const pill = scrub?.pill ?? segments[selected];
+    const lifted = Boolean(scrub) && !reduced;
+    const thumb = crystalPill(div().id("sidebar-filter-selection").absolute().top(lifted ? 1 : 2).left(pill.left)
+      .w(pill.width).h(lifted ? 26 : 24), t, lifted ? 13 : 12, { look: frame.look, elevated: lifted, boosted: lifted });
+    const motion = scrub?.pill ? SCRUB_SPRING : SEGMENT_SPRING;
+    spring(spring(thumb, "top", LIFT_SPRING), "height", LIFT_SPRING);
+    track.child(spring(spring(thumb, "left", motion), "width", motion));
+    FILTERS.forEach(({ id, label, icon, text }, i) => {
+      const focus = this.filterFocus[id], count = counts[id];
+      const tip = count == null ? label : `${label} (${count})`;
+      const tab = h_flex().id(`sidebar-filter-${id}`).w(segments[i].width).h(24).flex_none().overflow_hidden()
+        .items_center().justify_center().rounded(12).role("tab").aria_selected(mode === id)
+        .accessibility_label(tip).when(!scrub, el => el.tooltip(tip)).cursor_pointer().text_size(11.5)
+        .text_color(mode === id ? t.foreground : t.muted).hover(s => s.text_color(t.foreground))
+        .when(Boolean(focus), el => el.track_focus(focus).tab_stop(true)
+          .when(!scrub, tab => tab.focus(s => s.border_1().border_color(contrastSafeFocusColor(t, frame.look)))))
+        .on_key_down((e, c) => {
+          if (this.closed) return;
+          const key = (e.keystroke ?? e.key)?.replace(/^arrow/, "");
+          if (!["left", "right", "enter", "space"].includes(key)) return;
+          c.stop_propagation();
+          this.setKeyboardModality(true, c);
+          const delta = key === "left" ? -1 : key === "right" ? 1 : 0;
+          const next = FILTERS[(i + delta + FILTERS.length) % FILTERS.length].id;
+          this.filterFocus[next]?.focus?.();
+          this.setFilter(next, c, true);
+        })
+        .on_mouse_down("left", (e, c) => {
+          if (this.closed || sidebarBlocked()) return;
+          c.stop_propagation();
+          this.suppressFilterClick = false;
+          const startX = e.position?.x;
+          const local = e.local_position?.x ?? (startX - e.bounds?.x);
+          if (!Number.isFinite(startX) || !Number.isFinite(local) || !activeWindow()) return;
+          this.keyboardModality = false;
+          this.filterScrub = { startX, origin: segments[i].left + local / zoom, width, mode, zoom, focus };
+          c.notify();
+        })
+        .on_click((_e, c) => {
+          if (this.closed || this.suppressFilterClick || sidebarBlocked()) return;
+          this.keyboardModality = false;
+          this.setFilter(id, c);
+        })
+        .child(svg(`mods/echo-spaces/${icon}.svg`).size(15).flex_none())
+        .child(spring(div().id(`filter-label-${id}`).w(labels[i] ? text : 0).flex_none().overflow_hidden()
+          .opacity(labels[i] ? 1 : 0).transition("opacity", { duration: frame.reduced ? 0 : 120 })
+          .child(div().ml(4).font_medium().whitespace_nowrap().child(label)), "width"));
+      if (count != null) {
+        const running = id === "working";
+        const tint = running ? (frame.dark ? "#193a2c" : "#f2fff5") : (frame.dark ? "#42321b" : "#fff8e9");
+        tab.child(h_flex().ml(4).h(14).min_w(14).px(1).flex_none().items_center().justify_center()
+          .rounded(7).text_size(9).font_semibold().text_color(count ? (running ? t.ansi2 : t.ansi3) : t.foreground)
+          .bg(count ? tint : t.selected).child(count > 9 ? "9+" : String(count)));
+      }
+      track.child(spring(tab, "width"));
+    });
     return track;
   }
 
@@ -1750,6 +1933,7 @@ export default class Spaces extends View {
     const material = glassMaterial(t, frame.look);
     const hidden = sidebarBlocked(sidebarPhase);
     if (hidden) {
+      this.filterScrub = null;
       if (this.reveal.isAutoScrolling()) this.resumeReveal = true;
       this.reveal.cancel();
       this.hoveredSpace = null;
@@ -1799,12 +1983,21 @@ export default class Spaces extends View {
     }
     this.lastHostMachinesKey = hostMachinesKey;
 
+    const query = this.search.value().trim().toLowerCase(), mode = this.activeFilter();
+    this.syncFilter(query, mode);
     const snapshot = this.agentsList.prepare(sp, ps);
+    this.agentsList.filterTree(snapshot, sp, query, mode);
     const buttons = this.hoveredMachineBtn != null || this._scrollButtonHover?.key != null
       || this.reveal.pendingHover?.startsWith("machine-") ? new Set() : null;
     const { rows: grouped, focusKeys } = this.buildUnifiedRows(t, sp, ps, frame, snapshot, buttons, hostMachines, material);
     if (this.agentsList.needsFocusSync(focusKeys)) this.agentsList.primeFocus(cx);
 
+    this.firstMatch = snapshot.matches && grouped.find(row => {
+      if (row.kind === "space") return snapshot.spaceMatches?.has(row.key);
+      if (row.kind === "agent") return snapshot.matches.has(row.data.a.address);
+      if (row.kind === "subagent") return snapshot.matches.has(row.data.terminal.address);
+      return false;
+    });
     const groupedKeySet = new Set(grouped.map(r => r.key));
     clearScrollHover(this, null, key => buttons?.has(key) || groupedKeySet.has(key));
     if (!groupedKeySet.has(this.hoveredSpace)) this.hoveredSpace = null;
@@ -1846,10 +2039,9 @@ export default class Spaces extends View {
       [...this.foldedTrees],
       [...this.agentsList.folded],
       [...this.agentsList.deepFamilies],
-      this.activeFilter(),
     ]);
     const rows = grouped.map(({ element, renderElement, ...row }) => row);
-    let list = this.spaceRows.reconcile("spaces", rows, disclosure, undefined, reduced);
+    let list = this.spaceRows.reconcile(this.filterKey, rows, disclosure, undefined, reduced);
     if (reduced && this.spaceRows.effects.size) {
       this.spaceRows.cancel();
       this.spaceRows.effects.clear();
@@ -2116,7 +2308,10 @@ export default class Spaces extends View {
       const nativeY = this.scroll?.offset?.()?.y;
       if (Number.isFinite(nativeY)) this.edges.setOffset(this.edges.maximum > 0 ? Math.abs(nativeY) : 0);
     }
-    const travel = hidden ? null : this.reveal.render(this, {
+    const resetOffset = this.filterOffset;
+    this.filterOffset = null;
+    if (resetOffset != null) this.reveal.interrupt();
+    const travel = hidden || resetOffset != null ? null : this.reveal.render(this, {
       activeKey: lensVisible ? lensRow.key : null, ...this.revealBounds(),
       changed: switched || !previous, snap, reduced, zoomScale: frame.zoom,
       lensDistance, lensFrom, blocked, resizing,
@@ -2269,10 +2464,9 @@ export default class Spaces extends View {
     this.wasDragging = shifts.size > 0;
     this.wheelSnap = false;
 
-    const heading = h_flex().id("sidebar-heading").h(30).pl(14).pr(OUTER_RIGHT).flex_none().items_center().justify_between()
-      .text_size(11).text_color(t.muted)
-      .child(div().role("heading").font_medium().child("Workspaces"))
-      .child(this.renderFilterToggle(t, frame, cx));
+    const heading = v_flex().id("sidebar-heading").ml(OUTER_LEFT).mr(OUTER_RIGHT).pt(6).pb(5).gap(6).flex_none()
+      .child(this.renderSearch(t, frame))
+      .child(this.renderFilterToggle(t, frame, mode, snapshot.counts));
 
     const radarCard = this.agentsList.renderRadar(snapshot, t, frame, this, cx, activeSpaceId, material);
 
@@ -2371,16 +2565,22 @@ export default class Spaces extends View {
       })
       .on_size_change((size, cx) => {
         if (this.closed) return;
-        const prevViewport = this.edges.viewport;
+        const prevViewport = this.edges.viewport, prevWidth = this.edges.width;
         const scrollable = this.edges.maximum > 0;
         this.edges.measureViewport(size, cx);
-        if (scrollable !== (this.edges.maximum > 0) || narrow !== (this.edges.width > 0 && this.edges.width < 215)) cx.notify();
+        if (scrollable !== (this.edges.maximum > 0) || prevWidth !== this.edges.width) cx.notify();
         if (travel && prevViewport !== this.edges.viewport) this.reveal.snapResize(this, cx);
       })
       .on_mouse_up("left", (event, cx) => this.finishDrag(cx, undefined, event));
 
     if (this.pressed !== null) {
       listView.on_mouse_move((event, cx) => this.updateDrag(event, cx));
+    }
+    if (resetOffset != null) {
+      this.edges.setOffset(resetOffset);
+      listView.child(div().id("filter-scroll-target").absolute().left(0).w(1).top(this.edges.offset)
+        .h(this.edges.offset ? this.edges.viewport : 1));
+      scrollToItem(this.scroll, 0);
     }
     if (travel) listView.child(travel.target).child(travel.progress);
     this.hoverSlotState.forEach((pose, index) => listView.child(cardSlot(pose, index, true)));
@@ -2485,13 +2685,24 @@ export default class Spaces extends View {
     }
 
     const section = v_flex()
-      .id("glass-spaces-section")
+      .id("glass-spaces-section").accessibility_label("Workspaces")
       .on_key_down((e, c) => {
         if (this.closed) return;
         const key = e?.keystroke ?? e?.key;
+        if (key === "escape" && this.filterScrub) {
+          c.stop_propagation();
+          this.cancelFilterDrag();
+          c.notify();
+          return;
+        }
         if (key === "escape" && this.pressed !== null) {
           c?.stop_propagation?.();
           this.cancelDrag(c);
+          return;
+        }
+        if (key === "escape" && this.search.value()) {
+          c.stop_propagation();
+          this.clearSearch(c);
           return;
         }
         this.setKeyboardModality(true, c);
@@ -2500,6 +2711,23 @@ export default class Spaces extends View {
       .w_full().flex_1().min_h(105).relative().pt(3).text_size(13)
       .child(heading);
     if (radarCard) section.child(radarCard);
+    if (snapshot.matches && !grouped.length) {
+      const message = query ? "No matches" : mode === "working" ? "No agents running" : "No agents need you";
+      const reset = (_e, c) => {
+        if (this.closed || sidebarBlocked()) return;
+        c.stop_propagation();
+        if (query) this.clearSearch(c);
+        else this.setFilter("all", c);
+      };
+      section.child(v_flex().id("sidebar-empty").items_center().pt(32).gap(6).text_size(12).text_color(t.muted)
+        .child(message).child(h_flex().id("sidebar-reset").role("button").cursor_pointer().h(24).px(6)
+          .text_color(t.accent).rounded(6).hover(s => s.bg(t.hover))
+          .when(Boolean(this.resetFocus), el => el.track_focus(this.resetFocus).tab_stop(true)
+            .focus(s => s.border_1().border_color(contrastSafeFocusColor(t, frame.look))))
+          .on_click(reset).on_key_down((e, c) => {
+            if (!e.is_held && ["enter", "space"].includes(e.keystroke ?? e.key)) reset(e, c);
+          }).child(query ? "Clear search" : "Show all")));
+    }
     return section.child(viewport);
   }
 }
