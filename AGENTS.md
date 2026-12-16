@@ -2,11 +2,19 @@
 
 This repository root is the layout folder. For a request to add Echo, use the installer below. Copying just `layouts/` and `mods/` skips themes, shortcuts and the native Browser build.
 
+## Check compatibility first
+
+Before running any installer command (including a dry run), copying files or changing Herdr, check the computer running Herdr. Echo requires **macOS on Apple Silicon (M1 or newer)**.
+
+- On Windows, Linux or an Intel Mac, **stop and tell the user** which platform you detected. For example, “Echo requires an Apple Silicon Mac (M1 or newer). This computer runs Windows, so I stopped before installing Echo. No Herdr settings were changed.”
+- On macOS, run `python3 -c 'import sys, platform; print(sys.platform, platform.machine())'`. Continue only if it prints `darwin arm64`. If it prints `darwin x86_64`, check `/usr/sbin/sysctl -n hw.optional.arm64`. A result of `1` means this Mac has Apple Silicon. Explain that the installer needs native arm64 Python 3 and recheck with that interpreter before proceeding.
+- If you cannot confirm compatibility, stop and explain what you could not verify. Do not bypass the check by copying layout files manually.
+
 ## Before installing
 
 1. Follow the running app’s `AGENTS.md` and any `AGENTS.local.md` in `${HERDR_APP_HOME:-$HOME/.config/herdr-app}`. Keep the selected app home throughout. From a projects directory outside the app home, run `git clone https://github.com/cdownsimon/herdr-echo.git` and `cd herdr-echo`, or reuse a clean checkout of that repository. Keep it for updates and removal.
 2. Read [RECIPE.md](RECIPE.md), [permissions](docs/guide.md#what-echo-can-access) and every file in the package, including [the installer](scripts/install.py). Before changing the app, tell the user that Echo can read project files and terminal output, run local programs and Git or `hc` commands, and contact websites and Git remotes. Explain that opening Mentioned Files reads matching local Codex history by default. Users can turn this off in Settings → Look → Echo options. Preserve their choice during installation and updates. Adding Echo shortcuts makes Herdr treat `keys.json` as user-managed.
-3. Check for an Apple Silicon Mac, running Herdr, `herdr-app`, `hc`, Git, Python 3 and Apple’s Command Line Tools (`swiftc` and `codesign`). Run `herdr-app status`. Record the active layout, space, tab and focused pane. Resolve any reported errors first.
+3. Check for a running Herdr app, `herdr-app`, `hc`, Git, Python 3 and Apple’s Command Line Tools (`swiftc` and `codesign`). Run `herdr-app status`. Record the active layout, space, tab and focused pane. Resolve any reported errors first.
 
 ## Add the layout
 
