@@ -184,20 +184,21 @@ with sqlite3.connect("thread_history_1.sqlite") as db:
     f.write(join(f.cwd, file));
 }
 
-test("Mentioned Files reads only terminal output until the Echo history switch is explicitly enabled", async t => {
+test("Echo enables matching history by default and respects an explicit opt-out", async t => {
   const option = JSON.parse(readFileSync(new URL("../../../layouts/echo.json", import.meta.url))).options.codex_history;
   assert.equal(option.kind, "switch");
-  assert.equal(option.default, false);
+  assert.equal(option.default, true);
   const f = await fixture(t);
   codexFixture(f);
-  for (const [layout, setting] of [["echo", undefined], ["echo", option.default], ["echo", "true"], ["main", true]]) {
+  for (const [layout, setting] of [["echo", undefined], ["echo", false], ["echo", "true"], ["main", true]]) {
     f.store.set("layout", layout);
     f.historyOptIn = setting;
     assert.deepEqual((await f.scan("visible.md")).map(r => r.path), [join(f.cwd, "visible.md")]);
   }
   assert.ok(f.reads.every(args => args[0] === "read"));
   assert.ok(!f.probes.some(p => p.bin === "python3"));
-  enableHistory(f);
+  f.store.set("layout", "echo");
+  f.historyOptIn = option.default;
   assert.ok((await f.scan("")).some(r => r.path.endsWith("/earlier.md")));
   f.historyOptIn = false;
   f.reads.length = f.probes.length = 0;

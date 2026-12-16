@@ -17,6 +17,8 @@ Keep an eye on running agents, split a terminal, inspect a diff and open a local
 
 Use an Apple Silicon Mac with [Herdr](https://herdr.dev/) running. Tested with Herdr Desktop 0.1.21 and hc 0.1.23.
 
+By default, opening **Mentioned Files** (⇧⌘O) in a local Codex session checks recent messages and changed filenames in the matching conversation. To use terminal output alone, turn off **Use Codex history for Mentioned Files** in **Settings → Look → Echo options**. [What Echo can access](docs/guide.md#what-echo-can-access)
+
 ### Ask your agent
 
 Paste this into an agent in Herdr.

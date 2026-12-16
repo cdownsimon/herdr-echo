@@ -157,7 +157,7 @@ registry follow.
   (Ctrl+Enter elsewhere) splits it into the tab's one reusable Files
   companion pane, and Escape closes. A typed path is checked the same
   way. The **Use Codex history for Mentioned Files** switch in Settings →
-  Look → Echo options is off by default. When enabled for a local Codex
+  Look → Echo options is on by default. When enabled for a local Codex
   pane, the picker also checks recent messages and changed filenames in
   the local Codex history. It verifies the
   foreground program and requires exactly one unarchived conversation

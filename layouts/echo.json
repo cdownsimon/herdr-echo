@@ -267,7 +267,7 @@
       "kind": "switch",
       "label": "Use Codex history for Mentioned Files",
       "description": "Read recent messages and changed filenames from the matching local conversation when you open Mentioned Files (⇧⌘O).",
-      "default": false
+      "default": true
     }
   },
   "theme": {
