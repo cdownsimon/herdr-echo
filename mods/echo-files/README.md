@@ -156,8 +156,10 @@ registry follow.
   It ignores web URLs. ↑↓ choose a row, Enter opens a preview tab, Cmd+Enter
   (Ctrl+Enter elsewhere) splits it into the tab's one reusable Files
   companion pane, and Escape closes. A typed path is checked the same
-  way. For a local Codex pane, the picker also checks recent messages
-  and changed filenames in the local Codex history. It verifies the
+  way. The **Use Codex history for Mentioned Files** switch in Settings →
+  Look → Echo options is off by default. When enabled for a local Codex
+  pane, the picker also checks recent messages and changed filenames in
+  the local Codex history. It verifies the
   foreground program and requires exactly one unarchived conversation
   matching the terminal title and working directory. If the match is
   ambiguous or the history is unavailable, only terminal results appear.

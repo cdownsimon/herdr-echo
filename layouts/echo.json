@@ -1,5 +1,6 @@
 {
   "id": "root",
+  "title": "Echo",
   "type": "column",
   "children": [
     {
@@ -261,6 +262,14 @@
     12
   ],
   "terminal_opacity": 0,
+  "options": {
+    "codex_history": {
+      "kind": "switch",
+      "label": "Use Codex history for Mentioned Files",
+      "description": "Read recent messages and changed filenames from the matching local conversation when you open Mentioned Files (⇧⌘O).",
+      "default": false
+    }
+  },
   "theme": {
     "light": "echo-light",
     "dark": "echo-dark"

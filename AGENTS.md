@@ -5,7 +5,7 @@ This repository root is the layout folder. For a request to add Echo, use the in
 ## Before installing
 
 1. Follow the running app’s `AGENTS.md` and any `AGENTS.local.md` in `${HERDR_APP_HOME:-$HOME/.config/herdr-app}`. Keep the selected app home throughout. From a projects directory outside the app home, run `git clone https://github.com/cdownsimon/herdr-echo.git` and `cd herdr-echo`, or reuse a clean checkout of that repository. Keep it for updates and removal.
-2. Read [RECIPE.md](RECIPE.md), [permissions](docs/guide.md#what-echo-can-access) and every file in the package, including [the installer](scripts/install.py). Before changing the app, tell the user that Echo can read project files, terminal output and matching local Codex history for Mentioned Files, run local programs and Git or `hc` commands, and contact websites and Git remotes. Adding Echo shortcuts makes Herdr treat `keys.json` as user-managed.
+2. Read [RECIPE.md](RECIPE.md), [permissions](docs/guide.md#what-echo-can-access) and every file in the package, including [the installer](scripts/install.py). Before changing the app, tell the user that Echo can read project files and terminal output, run local programs and Git or `hc` commands, and contact websites and Git remotes. Codex history access for Mentioned Files is optional and off by default. Leave that preference unchanged during installation. Adding Echo shortcuts makes Herdr treat `keys.json` as user-managed.
 3. Check for an Apple Silicon Mac, running Herdr, `herdr-app`, `hc`, Git, Python 3 and Apple’s Command Line Tools (`swiftc` and `codesign`). Run `herdr-app status`. Record the active layout, space, tab and focused pane. Resolve any reported errors first.
 
 ## Add the layout

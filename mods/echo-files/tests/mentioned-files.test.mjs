@@ -37,9 +37,13 @@ async function fixture(t, on = null) {
       spaces: () => [{ id: "s", name: env.spaceName, active: true, tabs: [{ id: "tab", active: true }] }], panes: () => origin.pane ? [origin] : [],
       terminals: () => env.terminals ?? [],
       focused: () => origin, props: () => ({ overlay: "ov", ...env.props }),
+      layoutOptions: () => ({ codex_history: env.historyOptIn }),
       hc: async args => {
         env.reads.push(plain(args));
-        if (args[0] === "get") return { code: 0, stdout: JSON.stringify(env.terminalInfo) };
+        if (args[0] === "get") {
+          await env.infoGate;
+          return { code: 0, stdout: JSON.stringify(env.terminalInfo) };
+        }
         await env.readGate;
         return { code: env.readCode ?? 0, stdout: JSON.stringify({ text: env.text, ...env.readInfo }) };
       },
@@ -143,6 +147,11 @@ test("mention extraction accepts preview types and explicit paths, rejects schem
   assert.equal(many.at(-1), join(f.cwd, "40.js"));
 });
 
+function enableHistory(f) {
+  f.store.set("layout", "echo");
+  f.historyOptIn = true;
+}
+
 function codexFixture(f) {
   Object.assign(f.origin, { app: "codex", title: "⠸ Build UI | work" });
   f.terminalInfo = { title: f.origin.title, foreground: { name: "codex", cwd: f.cwd } };
@@ -175,9 +184,47 @@ with sqlite3.connect("thread_history_1.sqlite") as db:
     f.write(join(f.cwd, file));
 }
 
+test("Mentioned Files reads only terminal output until the Echo history switch is explicitly enabled", async t => {
+  const option = JSON.parse(readFileSync(new URL("../../../layouts/echo.json", import.meta.url))).options.codex_history;
+  assert.equal(option.kind, "switch");
+  assert.equal(option.default, false);
+  const f = await fixture(t);
+  codexFixture(f);
+  for (const [layout, setting] of [["echo", undefined], ["echo", option.default], ["echo", "true"], ["main", true]]) {
+    f.store.set("layout", layout);
+    f.historyOptIn = setting;
+    assert.deepEqual((await f.scan("visible.md")).map(r => r.path), [join(f.cwd, "visible.md")]);
+  }
+  assert.ok(f.reads.every(args => args[0] === "read"));
+  assert.ok(!f.probes.some(p => p.bin === "python3"));
+  enableHistory(f);
+  assert.ok((await f.scan("")).some(r => r.path.endsWith("/earlier.md")));
+  f.historyOptIn = false;
+  f.reads.length = f.probes.length = 0;
+  assert.deepEqual(await f.scan(""), []);
+  assert.deepEqual(f.reads.map(args => args[0]), ["read"]);
+  assert.equal(f.probes.length, 0);
+});
+
+test("turning off history during the process check prevents the database lookup", async t => {
+  const f = await fixture(t);
+  codexFixture(f);
+  enableHistory(f);
+  let resume;
+  f.infoGate = new Promise(resolve => { resume = resolve; });
+  const scan = f.scan("visible.md");
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(f.reads.map(args => args[0]), ["read", "get"]);
+  f.historyOptIn = false;
+  resume();
+  assert.deepEqual((await scan).map(r => r.path), [join(f.cwd, "visible.md")]);
+  assert.ok(!f.probes.some(p => p.bin === "python3"));
+});
+
 test("Codex supplements partial and stitched reads from only the matching thread, without caching transcript rows", async t => {
   const f = await fixture(t);
   codexFixture(f);
+  enableHistory(f);
   const rows = await f.scan("visible.md:2");
   assert.deepEqual(rows.map(r => [r.path.slice(f.cwd.length + 1), r.location]), [
     ["visible.md", ":2"], ["docs/my note.md", ":17"], ["changed.js", null], ["earlier.md", null],
@@ -203,6 +250,7 @@ test("Codex supplements partial and stitched reads from only the matching thread
 
 test("Codex history fails closed on missing storage, process mismatch, SSH and other programs", async t => {
   const f = await fixture(t);
+  enableHistory(f);
   Object.assign(f.origin, { app: "codex", title: "Build UI | work" });
   f.terminalInfo = { title: f.origin.title, foreground: { name: "codex", cwd: f.cwd } };
   assert.equal((await f.scan("")).length, 0);
@@ -212,6 +260,7 @@ test("Codex history fails closed on missing storage, process mismatch, SSH and o
   f.origin.app = "agy";
   const remote = await fixture(t, "vps");
   codexFixture(remote);
+  enableHistory(remote);
   for (const ui of [f, remote]) {
     ui.reads.length = ui.probes.length = 0;
     assert.deepEqual(await ui.scan(""), []);

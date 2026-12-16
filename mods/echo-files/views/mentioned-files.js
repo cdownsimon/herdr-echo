@@ -1,5 +1,6 @@
 import { withAlpha, visibleExec, visibleHc, activityIndicator, avatarMaterial, Crossfade, focusMainPane, glassLook, glassMaterial, glassSurface, gradient, clearScrollHover, scrollHover, OverlayMotion, palette, prime, reduceMotion, safeZoom, searchPopupLayout, scrollSideInset, scrollThumbWidth, scrollTopInset, SlidingHighlight, springMotion } from "../hig-ui.js";
-import { appHome, closeOverlay, focused, home, panes, props, setShared, settings, shared, spaces, terminals } from "herdr";
+import * as herdr from "herdr";
+import { appHome, closeOverlay, focused, home, panes, props, setShared, shared, spaces, terminals } from "herdr";
 import { PathBuilder, div, svg } from "gpui-kit";
 import { h_flex, Input, InputState, v_flex } from "gpui-base";
 import {
@@ -251,17 +252,21 @@ function codexTitle(title) {
   return title?.replace(/^[\u2800-\u28ff]\s+/u, "").replace(/ \| [^|]+$/, "").trim();
 }
 
+function codexHistoryEnabled() {
+  return shared("layout") === "echo" && herdr.layoutOptions?.()?.codex_history === true;
+}
+
 async function codexMentions(origin, title) {
   try {
     const info = await visibleHc(["get", origin.terminal, "--json"]);
-    if (info.code !== 0) return [];
+    if (info.code !== 0 || !codexHistoryEnabled()) return [];
     const terminal = JSON.parse(info.stdout);
     // A terminal can set its own title and app label. Check the actual foreground process.
     if (terminal.foreground?.name !== "codex" || terminal.foreground.cwd !== origin.cwd
         || codexTitle(terminal.title) !== title) return [];
     const helper = appHome() + "/mods/echo-files/codex_mentions.py";
     const result = await visibleExec("python3", ["-I", "-B", helper, origin.cwd, title], { timeout: 1500 });
-    return result.code === 0 ? mentionEntries(result.stdout, origin.cwd, home()) : [];
+    return result.code === 0 && codexHistoryEnabled() ? mentionEntries(result.stdout, origin.cwd, home()) : [];
   } catch {
     return [];
   }
@@ -424,7 +429,7 @@ export const mentionMethods = {
     }
     const entries = mentionEntries(Array.isArray(text) ? text.join("\n") : text, origin.cwd,
       origin.on == null ? home() : null, { on: origin.on });
-    if (this.mentionThreadTitle) {
+    if (this.mentionThreadTitle && codexHistoryEnabled()) {
       const extra = await codexMentions(origin, this.mentionThreadTitle);
       if (stale()) return;
       // Bound each source separately. A page of unresolved screen tokens must not crowd out real paths.
