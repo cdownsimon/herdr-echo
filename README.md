@@ -15,7 +15,21 @@ Keep an eye on running agents, split a terminal, inspect a diff and open a local
 
 ## Install the beta
 
-Use an Apple Silicon Mac with [Herdr](https://herdr.dev/) running. Tested with Herdr Desktop 0.1.21 and hc 0.1.23. You need `herdr-app` and `hc` on your PATH, Git, Python 3 and Apple’s Command Line Tools. Run `xcode-select --install` if the tools are missing. The terminal uses Hack Nerd Font Mono when available.
+Use an Apple Silicon Mac with [Herdr](https://herdr.dev/) running. Tested with Herdr Desktop 0.1.21 and hc 0.1.23.
+
+### Ask your agent
+
+Paste this into an agent in Herdr.
+
+```text
+Read ~/.config/herdr-app/AGENTS.md, then add this layout: https://github.com/cdownsimon/herdr-echo
+```
+
+Echo’s [agent instructions](AGENTS.md) cover the native build, shortcuts and checks. If you use a custom `HERDR_APP_HOME`, replace the guide path in the prompt with the one in that folder.
+
+### Install manually
+
+You need `herdr-app` and `hc` on your PATH, Git, Python 3 and Apple’s Command Line Tools. Run `xcode-select --install` if the tools are missing. The terminal uses Hack Nerd Font Mono when available.
 
 1. Review [what Echo can access](docs/guide.md#what-echo-can-access). The installer compiles Browser locally with Swift. Files builds its native preview helper on first use. Both use local ad hoc signatures. No Apple Developer account or administrator access is required to run the installer.
 2. Clone the repo and preview the changes.
@@ -26,7 +40,7 @@ Use an Apple Silicon Mac with [Herdr](https://herdr.dev/) running. Tested with H
    ./install.sh --dry-run
    ```
 
-3. Run `./install.sh`. It checks all 13 mods, backs up affected files, adds the `layout:echo` shortcuts and switches to Echo. Press **⌘P** for global search or **⌥⌘1** to open Files.
+3. After a successful preview, run `./install.sh && herdr-app status`. The installer checks all 13 mods, backs up affected files, adds the `layout:echo` shortcuts and switches to Echo. Confirm the status shows `"layout": "echo"` and `"errors": []`. Press **⌘P** for global search or **⌥⌘1** to open Files.
 
 The default home is `~/.config/herdr-app`. A custom `HERDR_APP_HOME` must point to a running Herdr session. The installer stops on collisions. It leaves existing layouts and their shortcuts in place. **Herdr treats an edited keys.json as user-managed**, so future default shortcuts may need to be merged by hand.
 
