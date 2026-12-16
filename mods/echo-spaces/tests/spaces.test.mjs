@@ -72,7 +72,7 @@ async function fixture({ dark = true, active = true, checking = true, host = {},
   let machineList = [];
   let renderDepth = 0, gradientCalls = 0;
   const t = Object.fromEntries(
-    "surface background raised hover selected chrome popover muted dim foreground border accent canvas blocked done idle ansi1 ansi2 ansi3 ansi4 ansi5 ansi6"
+    "surface background raised hover selected chrome popover muted dim foreground border accent canvas working blocked done idle ansi1 ansi2 ansi3 ansi4 ansi5 ansi6"
       .split(" ").map(key => [key, "#" + key]),
   );
   Object.assign(t, tokens);
@@ -530,7 +530,8 @@ test("search scopes counts before status, keeps ancestors and restores folds and
   const badge = key => find(tree, "sidebar-filter-" + key).childrenList.at(-1).styles;
   assert.equal(count("working"), "Running (2)");
   assert.equal(count("blocked"), "Needs You (1)");
-  assert.deepEqual(badge("working").text_color, [ui.t.ansi2]);
+  assert.deepEqual(badge("working").text_color, [ui.t.working]);
+  assert.deepEqual(badge("working").bg, ["#303136"]);
   assert.deepEqual(badge("blocked").text_color, [ui.t.ansi3]);
   assert.notDeepEqual(badge("working").bg, badge("blocked").bg);
   assert.ok(!find(tree, "sidebar-filter-active"));
@@ -577,17 +578,169 @@ test("search scopes counts before status, keeps ancestors and restores folds and
   assert.ok(view.search.released);
 });
 
+test("Done shows finished agents once, preserves pinned rows and follows search and status changes", async () => {
+  const ui = await fixture();
+  const { view, cx } = ui;
+  ui.agentList.push(
+    { address: "a", title: "Release", space: "linked", tab: "t1", status: "done", pinned: true },
+    { address: "b", title: "Review", space: "other", tab: "t2", status: "done" },
+    { address: "c", title: "Build", space: "main", tab: "t3", status: "working" },
+    { address: "d", title: "Notes", space: "main", tab: "t4", status: "idle" },
+  );
+  ui.terminalList.push({ address: "kid", parent: "c", state: "live", status: "done" });
+  const done = tree => find(tree, "sidebar-filter-done");
+  const tab = done(ui.render());
+  assert.deepEqual(tab.styles.accessibility_label, ["Done (2)"]);
+  assert.deepEqual(tab.childrenList.at(-1).styles.text_color, [ui.t.ansi2]);
+  assert.deepEqual(tab.childrenList.at(-1).styles.bg, ["#193a2c"]);
+  tab.handlers.on_click({}, cx);
+  let tree = ui.render();
+  assert.equal(view.activeFilter(), "done");
+  assert.deepEqual(done(tree).styles.aria_selected, [true]);
+  assert.ok(find(tree, "space-main") && find(tree, "space-linked"));
+  assert.ok(find(tree, "ag-a") && find(tree, "ag-b") && find(tree, "radar-a"));
+  assert.ok(!find(tree, "ag-c") && !find(tree, "ag-d") && !find(tree, "sub-kid"));
+  view.search.set_value("review");
+  tree = ui.render();
+  assert.deepEqual(done(tree).styles.tooltip, ["Done (1)"]);
+  assert.ok(find(tree, "ag-b") && !find(tree, "ag-a") && !find(tree, "sidebar-radar"));
+  view.search.set_value("");
+  ui.agentList[0].status = "working";
+  ui.agentList[1].status = "idle";
+  tree = ui.render();
+  assert.ok(find(tree, "ag-b") && !find(tree, "ag-a") && !find(tree, "ag-d"));
+  assert.deepEqual(done(tree).styles.tooltip, ["Done (0)"]);
+  assert.deepEqual(done(tree).childrenList.at(-1).styles.bg, [ui.t.selected]);
+  done(tree).handlers.on_key_down({ key: "right" }, cx);
+  assert.equal(view.activeFilter(), "all");
+  find(ui.render(), "sidebar-filter-all").handlers.on_key_down({ key: "left" }, cx);
+  assert.equal(view.activeFilter(), "done");
+  assert.match(strings(find(ui.render(), "sidebar-empty")), /No finished agents/);
+  view.close();
+});
+
+test("Done keeps reviewed rows and pins when an idle timestamp changes as another agent finishes", async () => {
+  const ui = await fixture();
+  const { view, cx } = ui;
+  ui.settings.set("echo.system", { reduceMotion: true });
+  const a = { address: "a", title: "Build", space: "main", tab: "t1", status: "done", since: 100, pinned: true };
+  const b = { address: "b", title: "Review", space: "main", tab: "t2", status: "done", since: null };
+  ui.agentList.push(a, b);
+  view.setFilter("done", cx);
+  let tree = ui.render();
+  const rows = () => descendants(tree).map(el => el.id).filter(id => /^(ag-[ab]|radar-a)$/.test(id));
+  const original = rows();
+  assert.equal(original.length, 3);
+  for (const [agent, remaining] of [[a, 1], [b, 0]]) {
+    find(tree, "ag-" + agent.address).handlers.on_click({}, cx);
+    agent.status = "idle";
+    tree = ui.render();
+    assert.deepEqual(rows(), original);
+    assert.deepEqual(find(tree, "sidebar-filter-done").styles.tooltip, [`Done (${remaining})`]);
+  }
+  for (const id of original) {
+    assert.ok(descendants(find(tree, id)).some(el => el.styles.border_color?.[0] === ui.t.idle), id);
+  }
+  view.search.set_value("review");
+  tree = ui.render();
+  assert.deepEqual(rows(), ["ag-b"]);
+  view.search.set_value("");
+  tree = ui.render();
+  assert.deepEqual(rows(), original);
+  b.status = "working";
+  tree = ui.render();
+  assert.deepEqual(rows(), ["radar-a", "ag-a"]);
+  b.status = "idle";
+  tree = ui.render();
+  assert.deepEqual(rows(), ["radar-a", "ag-a"]);
+  find(tree, "ag-a").handlers.on_click({}, cx);
+  a.since = 200;
+  b.status = "done";
+  tree = ui.render();
+  assert.deepEqual(rows(), original);
+  assert.deepEqual(find(tree, "sidebar-filter-done").styles.tooltip, ["Done (1)"]);
+  a.status = "blocked";
+  tree = ui.render();
+  assert.deepEqual(rows(), ["ag-b"]);
+  ui.agentList.pop();
+  tree = ui.render();
+  assert.deepEqual(rows(), []);
+  a.status = b.status = "idle";
+  ui.agentList.push(b);
+  tree = ui.render();
+  assert.deepEqual(rows(), []);
+  view.close();
+});
+
+test("empty and short sidebar filters have no scroll range and All restores its previous offset", async () => {
+  const ui = await fixture({ checking: false });
+  const { view, cx } = ui;
+  const id = "glass-spaces-list", viewport = 180;
+  for (let i = 0; i < 10; i++) {
+    const space = { id: "extra-" + i, name: "Extra " + i, tabs: [] };
+    ui.spaces.push(space);
+    view.shown.add(space.id);
+  }
+  const first = ui.render();
+  find(first, id).handlers.on_size_change({ width: 244, height: viewport }, cx);
+  find(first, id + "-viewport").handlers.on_hover(true, cx);
+  let content = view.edges.lastEstimatedContent, offset = 118;
+  Object.assign(view.scroll, {
+    offset: () => ({ y: offset }),
+    viewport_size: () => ({ height: viewport }),
+    content_size: () => ({ height: content }),
+  });
+  assert.ok(find(ui.render(), id + "-scroll-thumb"));
+
+  for (const [mode, query] of [["working", ""], ["blocked", ""], ["done", ""], ["all", "Extra 3"]]) {
+    view.search.set_value(query);
+    view.setFilter(mode, cx);
+    const tree = ui.render();
+    const list = find(tree, id);
+    assert.equal(list.childrenList[0].id, "filter-scroll-target");
+    assert.equal(find(tree, id + "-native-scrollbar"), undefined, "ignore the previous layout's overflow");
+    if (query) assert.ok(find(tree, "space-extra-3"));
+    else assert.ok(find(tree, "sidebar-empty"));
+    // GPUI adds vertical container padding even when the viewport is taller than the rows.
+    content = Math.max(viewport, view.edges.lastEstimatedContent) + (list.styles.pt?.[0] ?? 0) + (list.styles.pb?.[0] ?? 0);
+    offset = 0;
+    const settled = ui.render();
+    assert.equal(view.edges.maximum, 0);
+    assert.equal(find(settled, id + "-native-scrollbar"), undefined);
+    assert.equal(find(settled, id + "-scroll-thumb"), undefined);
+  }
+  view.search.set_value("");
+  const target = find(ui.render(), id).childrenList[0];
+  assert.equal(target.id, "filter-scroll-target");
+  assert.deepEqual(target.styles.top, [118], "the previous short list must not clamp All's offset");
+  assert.deepEqual(target.styles.h, [viewport]);
+  content = view.edges.lastEstimatedContent;
+  target.handlers.on_size_change({ height: viewport }, cx);
+  assert.deepEqual(find(ui.render(), "filter-scroll-target").styles.top, [118], "retry once after a missed native reveal");
+  offset = 118;
+  const restored = ui.render();
+  assert.equal(find(restored, "filter-scroll-target"), undefined);
+  assert.ok(find(restored, id + "-scroll-thumb"));
+  view.setFilter("working", cx);
+  ui.render();
+  view.setFilter("all", cx);
+  find(ui.render(), id).handlers.on_scroll_wheel({ delta: { y: -5 } }, cx);
+  assert.equal(find(ui.render(), "filter-scroll-target"), undefined, "manual scrolling wins over a pending restore");
+  view.close();
+});
+
 test("global picker, keyboard navigation, responsive labels and exact large counts", async () => {
   const ui = await fixture();
   const { view, cx } = ui;
   for (let i = 0; i < 11; i++) ui.agentList.push({ address: "a" + i, space: "main", status: "working" });
-  for (const width of [180, 199, 200, 244, 287, 288, 440]) {
+  for (const width of [180, 231, 232, 244, 367, 368, 440]) {
     view.edges.width = width;
     const tree = ui.render();
-    const tabs = ["all", "working", "blocked"].map(id => find(tree, "sidebar-filter-" + id));
+    const tabs = ["all", "working", "blocked", "done"].map(id => find(tree, "sidebar-filter-" + id));
     assert.equal(Math.round(tabs.reduce((sum, el) => sum + el.styles.w[0], 0)), width - 24);
-    assert.equal(find(tree, "filter-label-all").styles.opacity[0], Number(width >= 200));
-    assert.equal(find(tree, "filter-label-working").styles.opacity[0], Number(width >= 288));
+    assert.equal(find(tree, "filter-label-all").styles.opacity[0], Number(width >= 232));
+    assert.equal(find(tree, "filter-label-working").styles.opacity[0], Number(width >= 368));
+    assert.equal(find(tree, "filter-label-done").styles.opacity[0], Number(width >= 368));
     assert.match(strings(tabs[1]), /9\+/);
     assert.equal(tabs[1].styles.tooltip[0], "Running (11)");
   }
@@ -608,13 +761,37 @@ test("global picker, keyboard navigation, responsive labels and exact large coun
   view.close();
 });
 
+test("inactive filters highlight on hover and press, and quick selections renew the glass edge", async () => {
+  const ui = await fixture();
+  const { view, cx } = ui;
+  const track = () => find(ui.render(), "sidebar-filter");
+  const [all, running, blocked] = track().childrenList.slice(1);
+  assert.equal(all.styles.hover, undefined);
+  const hover = element(), press = element();
+  running.styles.hover[0](hover);
+  running.styles.active[0](press);
+  assert.deepEqual(hover.styles.bg, [ui.t.hover]);
+  assert.deepEqual(hover.styles.text_color, [ui.t.foreground]);
+  assert.deepEqual(press.styles.bg, [ui.t.selected]);
+  running.handlers.on_click({}, cx);
+  const first = ui.afters.at(-1);
+  assert.equal(first.ms, 65);
+  blocked.handlers.on_key_down({ key: "enter" }, cx);
+  const next = ui.afters.at(-1);
+  assert.ok(first.cancelled);
+  first.cb(cx);
+  assert.deepEqual(find(track(), "crystal-pill-boost").styles.opacity, [1]);
+  view.close();
+  assert.ok(next.cancelled);
+});
+
 test("filter drag lifts and interpolates at 2x zoom, committing only the release target", async () => {
   const ui = await fixture({ host: { settings: () => ({ dark: true, zoom: 2 }) } });
   const { cx, view } = ui;
   const track = () => find(ui.render(), "sidebar-filter");
   const pill = () => find(track(), "sidebar-filter-selection");
-  const [all, running] = track().childrenList.slice(1);
-  const [a, b] = [all, running].map(el => el.styles.w[0]);
+  const [all, running, blocked] = track().childrenList.slice(1);
+  const [a, b, c] = [all, running, blocked].map(el => el.styles.w[0]);
   const point = x => ({ position: { x: 100 + 2 * x }, local_position: { x: 2 * (x + 2) }, pressed_button: "left" });
   const move = x => track().handlers.on_window_mouse_move(point(x), cx);
   const release = x => track().handlers["on_window_mouse_up:left"](point(x), cx);
@@ -629,16 +806,29 @@ test("filter drag lifts and interpolates at 2x zoom, committing only the release
   assert.ok(Math.abs(pill().styles.w[0] - (a + b) / 2) < 0.001);
   assert.equal(pill().springs.left.response, 90);
   move(500);
-  assert.ok(Math.abs(pill().styles.left[0] - (2 + a + b)) < 0.001);
+  assert.ok(Math.abs(pill().styles.left[0] - (2 + a + b + c)) < 0.001);
   move(-10);
   assert.deepEqual(pill().styles.left, [2]);
   assert.ok(find(ui.render(), "space-other"));
   assert.equal(view.activeFilter(), "all");
   release(250);
+  const hold = ui.afters.at(-1);
+  assert.equal(hold.ms, 65);
   running.handlers.on_click({}, cx);
-  assert.equal(view.activeFilter(), "blocked");
+  assert.equal(view.activeFilter(), "done");
   assert.deepEqual(pill().styles.h, [24]);
   assert.equal(pill().springs.left.response, 230);
+  assert.deepEqual(find(pill(), "crystal-pill-boost").styles.opacity, [1]);
+  hold.cb(cx);
+  const edge = find(pill(), "crystal-pill-boost");
+  assert.deepEqual(edge.styles.opacity, [0]);
+  assert.equal(edge.transitions.opacity.duration, 240);
+  const done = find(track(), "sidebar-filter-done");
+  done.handlers["on_mouse_down:left"]({ position: point(180).position, local_position: { x: 80 } }, cx);
+  move(center);
+  release(180);
+  assert.equal(view.activeFilter(), "done");
+  assert.deepEqual(find(pill(), "crystal-pill-boost").styles.opacity, [1]);
   assert.equal(ui.writes.filter(k => k.endsWith(".filter")).length, 1);
   view.close();
 });
@@ -694,6 +884,7 @@ test("filter handles a fast reverse drag, cancellation, reduced motion and subse
   assert.equal(pill.springs.left, undefined);
   track().handlers["on_window_mouse_up:left"]({ position: { x: 140 } }, cx);
   assert.equal(view.activeFilter(), "working");
+  assert.deepEqual(find(track(), "crystal-pill-boost").styles.opacity, [0]);
   press(track());
   track().handlers["on_window_mouse_up:left"]({ position: { x: 240 } }, cx);
   find(track(), "sidebar-filter-blocked").handlers.on_click({}, cx);
@@ -2426,8 +2617,8 @@ test("Unified sidebar keeps host calls O(1) across growing spaces and agents", a
     assert.equal(counts.setAgentOrder, 0, "unchanged agent order skips redundant setAgentOrder()");
     const springs = nodes.filter(n => Object.keys(n.springs ?? {}).length > 0);
     assert.deepEqual(springs.map(n => n.id).sort(), [
-      "filter-label-all", "filter-label-blocked", "filter-label-working", "sidebar-filter-all",
-      "sidebar-filter-blocked", "sidebar-filter-selection", "sidebar-filter-working", "space-selection",
+      "filter-label-all", "filter-label-blocked", "filter-label-done", "filter-label-working", "sidebar-filter-all",
+      "sidebar-filter-blocked", "sidebar-filter-done", "sidebar-filter-selection", "sidebar-filter-working", "space-selection",
     ]);
     assert.equal(ui.view.agentsList.pinFades.size, 0, "unhovered agents defer pin Crossfade allocation");
     return { ...counts };

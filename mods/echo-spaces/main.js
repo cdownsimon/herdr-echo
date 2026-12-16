@@ -16,7 +16,7 @@ import {
   glassMaterial, GlassTransition, hierarchyFill, isScrollThumbActive, menuInset, palette, pillScrollbar,
   radius, recessedTrack, reduceMotion, RefreshRows, runTerminal, safeZoom, travelSpring, SidebarSurface,
   sidebarBlocked, sidebarMotionKey, stopScrollThumbs, trackScrollThumb, WORKTREE_PARENTS,
-  ScrollEdges, scrollToItem, clearScrollHover, scrollHover, scrollBottomInset, scrollCornerInset, scrollSideInset,
+  ScrollEdges, scrollDistance, scrollToItem, clearScrollHover, scrollHover, scrollBottomInset, scrollCornerInset, scrollSideInset,
   scrollTopInset, setScrollbarHover, selectWithInspector, SpaceHover, spaceLens, springMotion, renderLook,
 } from "./hig-ui.js";
 
@@ -55,6 +55,7 @@ function foldersBySpace(spaceOf, ps) {
 
 const INTER_GROUP_GAP = 6;
 const TOP_INSET = 4;
+const BOTTOM_INSET = 8;
 const MACHINE_HEIGHT = 28;
 const SPACE_HEIGHT = 31;
 const WORKTREE_HEIGHT = 28;
@@ -66,8 +67,12 @@ const DRAG_THRESHOLD = 6;
 const NEIGHBOR_SPRING = { response: 220, damping: 0.85 };
 const FILTERS = [
   { id: "all", label: "All", icon: "grid", width: 56, text: 20 },
-  { id: "working", label: "Running", icon: "pulse", width: 98, text: 51 },
-  { id: "blocked", label: "Needs You", icon: "warning", width: 110, text: 65 },
+  { id: "working", label: "Running", icon: "pulse", width: 98, text: 51,
+    ink: "working", dark: "#303136", light: "#f1f1f3", empty: "No agents running" },
+  { id: "blocked", label: "Needs You", icon: "warning", width: 110, text: 65,
+    ink: "ansi3", dark: "#42321b", light: "#fff8e9", empty: "No agents need you" },
+  { id: "done", label: "Done", icon: "done", width: 80, text: 35,
+    ink: "ansi2", dark: "#193a2c", light: "#f2fff5", empty: "No finished agents" },
 ];
 const FILTER_KEY = "echo-spaces.filter";
 const SEGMENT_SPRING = { response: 230, damping: 1.0 };
@@ -291,7 +296,7 @@ export default class Spaces extends View {
     this.sidebarSurface = new SidebarSurface();
     this.material = new GlassTransition();
     this.loginFeedback = new Map();
-    this.edges = new ScrollEdges({ topInset: TOP_INSET, bottomInset: 8 });
+    this.edges = new ScrollEdges({ topInset: TOP_INSET, bottomInset: BOTTOM_INSET });
     this.git = {}; // where() -> { name, branch, ahead, behind, repo, linked }, null: not a repo
     this.checked = {}; // where() -> when it was last looked at
     this.unsure = new Set(); // where()s git couldn't answer for (a machine away)
@@ -482,6 +487,8 @@ export default class Spaces extends View {
     this.guidePoses?.clear?.();
     this.pointerFocusSpace = null;
     this.filterScrub = null;
+    this.filterBoostTimer?.cancel();
+    this.filterBoostTimer = null;
     this.dragAnchor = null;
     this.dragTargets = null;
     this.dragSettleUntil = 0;
@@ -939,7 +946,7 @@ export default class Spaces extends View {
 
   activeFilter() {
     const stored = shared(FILTER_KEY);
-    return stored === "working" || stored === "blocked" ? stored : "all";
+    return FILTERS.some(item => item.id === stored) ? stored : "all";
   }
 
   // Filtered views get temporary disclosures. Clearing the last constraint restores the original viewport.
@@ -953,7 +960,7 @@ export default class Spaces extends View {
     if (filtering) {
       this.unfiltered ??= {
         machines: this.folded, spaces: this.foldedTrees, agents: this.agentsList.folded,
-        offset: Math.abs(this.scroll.offset()?.y ?? this.edges.offset),
+        offset: scrollDistance(this.scroll, this.scroll.offset()?.y ?? this.edges.offset),
       };
       this.folded = new Set();
       this.foldedTrees = new Set();
@@ -968,8 +975,20 @@ export default class Spaces extends View {
     }
   }
 
+  boostFilterPill(cx) {
+    this.filterBoostTimer?.cancel();
+    this.filterBoostTimer = null;
+    if (reduceMotion()) return;
+    const timer = this.filterBoostTimer = cx.timer.after(65, done => {
+      if (this.closed || this.filterBoostTimer !== timer) return;
+      this.filterBoostTimer = null;
+      done.notify();
+    });
+  }
+
   setFilter(mode, cx, keyboard = false) {
     if (this.closed || mode === this.activeFilter()) return;
+    this.boostFilterPill(cx);
     setShared(FILTER_KEY, mode);
     if (!keyboard) this.restorePaneFocus();
     cx.notify();
@@ -1749,7 +1768,7 @@ export default class Spaces extends View {
 
   renderFilterToggle(t, frame, mode, counts) {
     const width = this.edges.width || 244;
-    const compact = width < 200, wide = width >= 288;
+    const compact = width < 232, wide = width >= 368;
     const labels = FILTERS.map(item => wide || (!compact && item.id === mode));
     const widths = FILTERS.map((item, i) => labels[i] ? item.width : i ? 44 : 30);
     const extra = (width - OUTER_LEFT - OUTER_RIGHT - 4 - widths.reduce((a, b) => a + b)) / widths.length;
@@ -1807,8 +1826,10 @@ export default class Spaces extends View {
         if (this.closed || !drag) return;
         const valid = activeWindow() && !sidebarBlocked() && drag.mode === this.activeFilter();
         if (valid) follow(drag, event);
-        if (!valid || (drag.pill && FILTERS[drag.target].id === drag.mode)) this.cancelFilterDrag();
-        else {
+        if (!valid || (drag.pill && drag.target === selected)) {
+          if (valid) this.boostFilterPill(c);
+          this.cancelFilterDrag();
+        } else {
           this.filterScrub = null;
           if (drag.pill) this.setFilter(FILTERS[drag.target].id, c);
         }
@@ -1816,18 +1837,21 @@ export default class Spaces extends View {
       });
     const pill = scrub?.pill ?? segments[selected];
     const lifted = Boolean(scrub) && !reduced;
+    const boosted = !reduced && Boolean(scrub || this.filterBoostTimer);
     const thumb = crystalPill(div().id("sidebar-filter-selection").absolute().top(lifted ? 1 : 2).left(pill.left)
-      .w(pill.width).h(lifted ? 26 : 24), t, lifted ? 13 : 12, { look: frame.look, elevated: lifted, boosted: lifted });
+      .w(pill.width).h(lifted ? 26 : 24), t, lifted ? 13 : 12, { look: frame.look, elevated: lifted, boosted });
     const motion = scrub?.pill ? SCRUB_SPRING : SEGMENT_SPRING;
     spring(spring(thumb, "top", LIFT_SPRING), "height", LIFT_SPRING);
     track.child(spring(spring(thumb, "left", motion), "width", motion));
-    FILTERS.forEach(({ id, label, icon, text }, i) => {
+    FILTERS.forEach(({ id, label, icon, text, ink, dark, light }, i) => {
       const focus = this.filterFocus[id], count = counts[id];
       const tip = count == null ? label : `${label} (${count})`;
       const tab = h_flex().id(`sidebar-filter-${id}`).w(segments[i].width).h(24).flex_none().overflow_hidden()
         .items_center().justify_center().rounded(12).role("tab").aria_selected(mode === id)
         .accessibility_label(tip).when(!scrub, el => el.tooltip(tip)).cursor_pointer().text_size(11.5)
-        .text_color(mode === id ? t.foreground : t.muted).hover(s => s.text_color(t.foreground))
+        .text_color(mode === id ? t.foreground : t.muted)
+        .when(mode !== id, el => el.hover(s => s.bg(t.hover).text_color(t.foreground))
+          .active(s => s.bg(t.selected)))
         .when(Boolean(focus), el => el.track_focus(focus).tab_stop(true)
           .when(!scrub, tab => tab.focus(s => s.border_1().border_color(contrastSafeFocusColor(t, frame.look)))))
         .on_key_down((e, c) => {
@@ -1862,11 +1886,9 @@ export default class Spaces extends View {
           .opacity(labels[i] ? 1 : 0).transition("opacity", { duration: frame.reduced ? 0 : 120 })
           .child(div().ml(4).font_medium().whitespace_nowrap().child(label)), "width"));
       if (count != null) {
-        const running = id === "working";
-        const tint = running ? (frame.dark ? "#193a2c" : "#f2fff5") : (frame.dark ? "#42321b" : "#fff8e9");
         tab.child(h_flex().ml(4).h(14).min_w(14).px(1).flex_none().items_center().justify_center()
-          .rounded(7).text_size(9).font_semibold().text_color(count ? (running ? t.ansi2 : t.ansi3) : t.foreground)
-          .bg(count ? tint : t.selected).child(count > 9 ? "9+" : String(count)));
+          .rounded(7).text_size(9).font_semibold().text_color(count ? t[ink] : t.foreground)
+          .bg(count ? (frame.dark ? dark : light) : t.selected).child(count > 9 ? "9+" : String(count)));
       }
       track.child(spring(tab, "width"));
     });
@@ -2202,7 +2224,7 @@ export default class Spaces extends View {
     this.activeHeight = height;
     this.activeSpanTop = activeSpan?.hasRoot ? TOP_INSET + activeSpan.top : top;
     this.activeGroupVisible = activeGroupVisible;
-    this.edges.setContent(offset + 8, this.scroll);
+    this.edges.setContent(offset + BOTTOM_INSET, this.scroll);
 
     // Compute Space block vertical spans for drag-and-drop hit-testing across Spaces + nested Agents/Worktrees.
     const liveSpaceRows = list.filter(r => r.kind === "space" && !this.spaceRows.removed(r));
@@ -2308,9 +2330,17 @@ export default class Spaces extends View {
       const nativeY = this.scroll?.offset?.()?.y;
       if (Number.isFinite(nativeY)) this.edges.setOffset(this.edges.maximum > 0 ? Math.abs(nativeY) : 0);
     }
-    const resetOffset = this.filterOffset;
+    // A refresh of the agent rows can consume the first reveal before the new list
+    // is measured. Keep a nonzero restore target for one more layout pass.
+    const retry = !switched && !blocked && !isScrollThumbActive(this, "glass-spaces-list");
+    const resetOffset = this.filterOffset ?? (retry ? this.filterRetry : null);
+    this.filterRetry = this.filterOffset > 0 ? this.filterOffset : null;
     this.filterOffset = null;
-    if (resetOffset != null) this.reveal.interrupt();
+    if (resetOffset != null) {
+      this.reveal.interrupt();
+      // The native handle can still describe the previous filter's shorter list.
+      this.edges.content = this.edges.lastEstimatedContent;
+    }
     const travel = hidden || resetOffset != null ? null : this.reveal.render(this, {
       activeKey: lensVisible ? lensRow.key : null, ...this.revealBounds(),
       changed: switched || !previous, snap, reduced, zoomScale: frame.zoom,
@@ -2530,10 +2560,11 @@ export default class Spaces extends View {
 
     const narrow = this.edges.width > 0 && this.edges.width < 215;
     const listView = v_flex().id("glass-spaces-list").relative().flex_1().min_h(0)
-      .pl(OUTER_LEFT).pr(OUTER_RIGHT).pt(TOP_INSET).pb(8)
+      .pl(OUTER_LEFT).pr(OUTER_RIGHT)
       .overflow_y_scroll().track_scroll(this.scroll)
       .on_scroll_wheel((event, cx) => {
         if (this.closed || !event?.delta?.y) return;
+        this.filterRetry = null;
         this.wheelSnap = true;
         const slotKey = this.hoveredSlotKey ?? this.reveal.pendingHover;
         const shrinkTarget = this.reveal.interrupt();
@@ -2579,7 +2610,10 @@ export default class Spaces extends View {
     if (resetOffset != null) {
       this.edges.setOffset(resetOffset);
       listView.child(div().id("filter-scroll-target").absolute().left(0).w(1).top(this.edges.offset)
-        .h(this.edges.offset ? this.edges.viewport : 1));
+        .h(this.edges.offset ? this.edges.viewport : 1)
+        .when(this.filterRetry != null, el => el.on_size_change((_size, c) => {
+          if (!this.closed && this.filterRetry != null) c.notify();
+        })));
       scrollToItem(this.scroll, 0);
     }
     if (travel) listView.child(travel.target).child(travel.progress);
@@ -2587,6 +2621,9 @@ export default class Spaces extends View {
     this.groupSlotState.forEach((pose, index) => listView.child(cardSlot(pose, index, false)));
     if (lens) listView.child(lens);
 
+    // GPUI adds scroll-container padding to the viewport even when every row fits.
+    // Keep the reveal target at child zero and put the insets in the row flow.
+    listView.child(div().h(TOP_INSET).flex_none());
     const seenSubs = new Set();
     listView.children(list.map(row => {
       const removed = this.spaceRows.removed(row);
@@ -2637,6 +2674,7 @@ export default class Spaces extends View {
       return slot;
     }));
 
+    listView.child(div().h(BOTTOM_INSET).flex_none());
     if (guides.length) listView.children(guides);
     if (driver) listView.child(driver);
     if (rowDriver) listView.child(rowDriver);
@@ -2712,14 +2750,15 @@ export default class Spaces extends View {
       .child(heading);
     if (radarCard) section.child(radarCard);
     if (snapshot.matches && !grouped.length) {
-      const message = query ? "No matches" : mode === "working" ? "No agents running" : "No agents need you";
+      const message = query ? "No matches" : FILTERS.find(item => item.id === mode).empty;
       const reset = (_e, c) => {
         if (this.closed || sidebarBlocked()) return;
         c.stop_propagation();
         if (query) this.clearSearch(c);
         else this.setFilter("all", c);
       };
-      section.child(v_flex().id("sidebar-empty").items_center().pt(32).gap(6).text_size(12).text_color(t.muted)
+      // Keep the viewport height stable so returning to All restores the same offset.
+      viewport.child(v_flex().id("sidebar-empty").absolute().left(0).right(0).top(32).items_center().gap(6).text_size(12).text_color(t.muted)
         .child(message).child(h_flex().id("sidebar-reset").role("button").cursor_pointer().h(24).px(6)
           .text_color(t.accent).rounded(6).hover(s => s.bg(t.hover))
           .when(Boolean(this.resetFocus), el => el.track_focus(this.resetFocus).tab_stop(true)

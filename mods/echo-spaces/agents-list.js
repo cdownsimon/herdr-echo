@@ -663,8 +663,9 @@ export default class AgentsList {
   // Match individual addresses before adding ancestors. Pins and status rollups are alternate views of the same agents.
   filterTree(snapshot, spaceList, query, mode) {
     const { topAgents, trees, listed, treeTitleOf } = snapshot;
-    const counts = { working: 0, blocked: 0 };
+    const counts = { working: 0, blocked: 0, done: 0 };
     snapshot.counts = counts;
+    const done = mode === "done" ? new Set() : null;
     const matches = new Set(), paths = new Set(), spaces = new Set();
     const counted = new Set();
     const includes = name => name?.toLowerCase().includes(query);
@@ -672,12 +673,17 @@ export default class AgentsList {
     const visit = (address, status) => {
       if (counted.has(address)) return;
       counted.add(address);
-      if (status === "working" || status === "blocked") counts[status]++;
-      if (mode === "all" || mode === status) matches.add(address);
+      if (Object.hasOwn(counts, status)) counts[status]++;
+      if (mode === "all" || mode === status || done?.has(address)) matches.add(address);
     };
     for (const agent of topAgents) {
       const whole = !query || spaces.has(agent.space) || includes(agent.space_name);
-      if (whole || includes(treeTitleOf(agent)) || includes(agent.title)) visit(agent.address, agent.status);
+      const hit = whole || includes(treeTitleOf(agent)) || includes(agent.title);
+      if (done && (agent.status === "done" || agent.status === "idle")) {
+        // An idle report can refresh the timestamp without starting another run.
+        if ((hit && agent.status === "done") || this.doneAgents?.has(agent.address)) done.add(agent.address);
+      }
+      if (hit) visit(agent.address, agent.status);
       const children = trees.get(agent.address);
       for (let i = children.length - 1; i >= 0; i--) {
         const { t, parent } = children[i];
@@ -685,6 +691,7 @@ export default class AgentsList {
         if (matches.has(t.address) || paths.has(t.address)) paths.add(parent);
       }
     }
+    this.doneAgents = done;
     if (!query && mode === "all") return;
     snapshot.matches = matches;
     snapshot.spaceMatches = mode === "all" ? spaces : new Set();
@@ -698,8 +705,8 @@ export default class AgentsList {
     snapshot.visibleChildren = address => trees.get(address).filter(({ t }) => keep(t.address));
     if (mode !== "all") {
       // A hidden blocked child must not turn its running parent's indicator into a warning.
-      snapshot.familyStatus = () => mode;
-      for (const item of snapshot.radarItems) item.status = mode;
+      snapshot.familyStatus = agent => done ? agent.status : mode;
+      for (const item of snapshot.radarItems) item.status = snapshot.familyStatus(item.agent);
     }
     const summarize = snapshot.summaryForSpaces;
     snapshot.summaryForSpaces = ids => summarize(ids, snapshot.visibleAgents, snapshot.familyStatus);

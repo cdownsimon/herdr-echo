@@ -1424,7 +1424,8 @@ test("Unified sidebar never calls cx.focus_handle() during render(); allocates v
   };
 
   const v = await view(env);
-  assert.equal(allocated.length, 6, "init() allocates Space handle, search and reset actions and three filter tabs");
+  assert.equal(allocated.length, 7, "init() allocates Space handle, search and reset actions and four filter tabs");
+  assert.ok(v.filterFocus.done);
 
   env.agents.push(workingAgent("a", "Agent A"));
   env.terminals.push(
@@ -1432,13 +1433,13 @@ test("Unified sidebar never calls cx.focus_handle() during render(); allocates v
     { address: "k1", parent: "a", state: "live", status: "working", name: "Child 1" },
   );
   let frame = v.render(env.cx);
-  assert.equal(allocated.length, 6, "render() must not call cx.focus_handle()");
+  assert.equal(allocated.length, 7, "render() must not call cx.focus_handle()");
   assert.ok(v.agentsList.focusPrimeTimer, "missing keys schedule 0ms focusPrimeTimer");
 
   runAfter(env, 0);
   assert.equal(v.agentsList.focusPrimeTimer, null);
   assert.equal(notifies, 1);
-  assert.equal(allocated.length, 8);
+  assert.equal(allocated.length, 9);
   assert.ok(v.agentsList.rowFocus.has("ag:a"));
   assert.ok(v.agentsList.rowFocus.has("sub:k1"));
 

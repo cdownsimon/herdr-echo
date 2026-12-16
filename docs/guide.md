@@ -4,7 +4,9 @@
 
 Type in the sidebar to filter by workspace or agent name. Press ↓ to focus the first match, Return to open it or Escape to clear the query. **⌘P** opens global search even when the sidebar is hidden.
 
-Choose **All**, **Running** or **Needs You** below the search field. Drag across the filters and release to apply one, or press Escape during the drag to cancel. With a filter focused, use ← and → to switch. Green counts show running agents and amber counts show blocked agents. Counts follow the query across machines and include folded agents. Pinned agents count once.
+Choose **All**, **Running**, **Needs You** or **Done** below the search field. Drag across the filters and release to apply one, or press Escape during the drag to cancel. With a filter focused, use ← and → to switch. Gray counts show running agents, amber counts show blocked agents and green counts show unread completions from top-level agents. Counts follow the query across machines and include folded agents. Pinned agents count once.
+
+In **Done**, open a completed agent to mark it as read. Its green dot becomes a gray ring and the count drops. The row stays in place until you leave **Done** or the agent resumes work.
 
 Clear the query and select **All** to restore your previous folds and scroll position.
 

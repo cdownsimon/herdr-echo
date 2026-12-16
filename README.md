@@ -2,7 +2,7 @@
 <h1 align="center">Echo</h1>
 <p align="center">A workspace for Herdr on Apple Silicon Macs</p>
 
-Keep an eye on running agents, split a terminal, inspect a diff and open a local site in the same workspace. Each space remembers its inspector. Search workspaces and agents in the sidebar, then drag across **All**, **Running** and **Needs You** to narrow the list.
+Keep an eye on running agents, split a terminal, inspect a diff and open a local site in the same workspace. Each space remembers its inspector. Search workspaces and agents in the sidebar, then drag across **All**, **Running**, **Needs You** and **Done** to narrow the list.
 
 ![Echo showing two terminals and a Git history in a sample project](preview.png)
 
