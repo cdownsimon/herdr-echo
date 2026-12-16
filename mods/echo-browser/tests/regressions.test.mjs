@@ -149,7 +149,8 @@ test("Find, notice and toolbar changes invalidate a full-panel underlay immediat
   assert.deepEqual(frame("new.png"), ["old.png", "new.png"]);
   assert.deepEqual(frame("find.png", { findOpen: true }), ["find.png"]);
   assert.deepEqual(frame("closed.png"), ["closed.png"]);
-  assert.deepEqual(frame("notice.png", { noticeVisible: true }), ["notice.png"]);
+  assert.deepEqual(frame("notice.png", { noticeVisible: true, webVisible: false, noticeID: "hint" }), ["notice.png"]);
+  assert.deepEqual(frame("error.png", { noticeVisible: true, webVisible: false, noticeID: "invalid" }), ["error.png"]);
   assert.deepEqual(frame("normal.png"), ["normal.png"]);
   assert.deepEqual(frame("zoom.png", { height: 40 }), ["zoom.png"]);
   assert.equal(env.activeTimers().some(timer => timer.ms === 700), false);

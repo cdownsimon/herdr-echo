@@ -151,13 +151,18 @@ registry follow.
   Web links and other file links are untouched, and picking a file in
   the tree clears the trail.
 - The sidebar's search-icon button (`files-mentions`, "Open mentioned
-  file") runs `echo-tabs.open-mentioned`: with a
-  terminal focused it opens a picker over that terminal's recent
-  output — quoted paths with spaces included, URLs and remote machines
-  ignored — where ↑↓ choose a row, Enter opens a preview tab, Cmd+Enter
+  file") runs `echo-tabs.open-mentioned`. It scans the
+  focused terminal's recent output, including quoted paths with spaces.
+  It ignores web URLs. ↑↓ choose a row, Enter opens a preview tab, Cmd+Enter
   (Ctrl+Enter elsewhere) splits it into the tab's one reusable Files
   companion pane, and Escape closes. A typed path is checked the same
-  way. A remote terminal is reported and never read.
+  way. For a local Codex pane, the picker also checks recent messages
+  and changed filenames in the local Codex history. It verifies the
+  foreground program and requires exactly one unarchived conversation
+  matching the terminal title and working directory. If the match is
+  ambiguous or the history is unavailable, only terminal results appear.
+  Codex results bypass the terminal cache so changing conversations
+  cannot reuse the previous list. Remote panes use terminal output only.
 - Find (`Cmd+F` or the magnifier, the last icon in the viewer toolbar)
   opens a single-row popup beside the button without moving the document: literal case-insensitive
   matching, `n / m` counter, Enter/Shift+Enter or the arrows to step, Esc

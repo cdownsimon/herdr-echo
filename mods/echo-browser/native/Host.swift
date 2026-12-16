@@ -180,6 +180,15 @@ struct Slot: Decodable, Equatable {
     let holes: [Hole]?
     var zoom: CGFloat? = nil
     var chrome: ChromeInsets? = nil
+    var surface: String? = nil
+
+    var paneColor: NSColor {
+        guard let surface, surface.count == 7, surface.first == "#", let rgb = UInt32(surface.dropFirst(), radix: 16) else {
+            return .windowBackgroundColor
+        }
+        return NSColor(srgbRed: CGFloat(rgb >> 16) / 255, green: CGFloat(rgb >> 8 & 255) / 255,
+                       blue: CGFloat(rgb & 255) / 255, alpha: 1)
+    }
 
     /// The holes that cross the page window, in its own coordinates (origin at its bottom left, as
     /// AppKit layers use), clipped to it.
@@ -288,31 +297,51 @@ func resolvedFileURL(_ url: URL) -> URL? {
 }
 
 func addressText(_ url: URL?) -> String {
-    guard let url else { return "" }
-    return localFilePath(url).map { "file://" + $0 } ?? url.absoluteString
+    url?.absoluteString ?? ""
 }
 
-/// Paths have already resolved symlinks. Only the helper's own load can start without a file source.
+/// The helper can initiate a load or restore a history entry. Links need a local source too.
 func allowsFileNavigation(to target: String, from source: String?, within folder: String, requested: String? = nil) -> Bool {
     let prefix = folder == "/" ? folder : folder + "/"
     return target != folder && target.hasPrefix(prefix)
         && (requested == target || (source?.hasPrefix(prefix) == true && source != folder))
 }
 
-/// Explicit addresses open directly. Words and text that doesn't look like a host go to search.
+func looksLikeFile(_ value: String) -> Bool {
+    value.lowercased().hasPrefix("file:") || ["/", "~/", "./", "../", "\\"].contains(where: value.hasPrefix)
+}
+
+/// A user can start a local page with a readable HTML file, never a directory or an escaping symlink.
+func htmlFolder(_ url: URL) -> URL? {
+    guard ["htm", "html"].contains(url.pathExtension.lowercased()),
+          let target = resolvedFileURL(url), ["htm", "html"].contains(target.pathExtension.lowercased()),
+          (try? target.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true,
+          FileManager.default.isReadableFile(atPath: target.path),
+          let folder = resolvedFileURL(url.deletingLastPathComponent()), folder.path != "/",
+          allowsFileNavigation(to: target.path, from: nil, within: folder.path, requested: target.path) else { return nil }
+    return folder
+}
+
+/// Classify local input before search, even when it is malformed or the file is missing.
 func addressFieldURL(_ text: String, from source: URL? = nil, within folder: URL? = nil) -> URL? {
     let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !value.isEmpty else { return nil }
-    if value.lowercased().hasPrefix("file:") {
-        guard let folder, let source, let sourcePath = resolvedFileURL(source)?.path, value.lowercased().hasPrefix("file:///") else { return nil }
-        if text == addressText(source) { return source }
-        let path = value.dropFirst("file://".count)
-        guard !path.hasPrefix("//") else { return nil }
-        let literal = URL(fileURLWithPath: String(path))
-        for url in [browserURL(value), literal].compactMap({ $0 }) {
-            if let target = resolvedFileURL(url), allowsFileNavigation(to: target.path, from: sourcePath, within: folder.path) { return url }
+    if looksLikeFile(value) {
+        let url: URL
+        if value.lowercased().hasPrefix("file:") {
+            guard let parsed = browserURL(value.replacingOccurrences(of: " ", with: "%20")) else { return nil }
+            url = parsed
+        } else {
+            guard (value.hasPrefix("/") && !value.hasPrefix("//")) || value.hasPrefix("~/") else { return nil }
+            url = URL(fileURLWithPath: (value as NSString).expandingTildeInPath)
         }
-        return nil
+        guard let folder else { return htmlFolder(url) == nil ? nil : url }
+        guard let source, let origin = resolvedFileURL(source), let target = resolvedFileURL(url), !target.hasDirectoryPath,
+              allowsFileNavigation(to: target.path, from: origin.path, within: folder.path) else { return nil }
+        return url
+    }
+    if value.lowercased().hasPrefix("http://") || value.lowercased().hasPrefix("https://") {
+        return browserURL(value.replacingOccurrences(of: " ", with: "%20"))
     }
     if value.contains("://"), !value.contains(where: { $0.isWhitespace }) { return browserURL(value) }
     if looksLikeAddress(value), let url = browserURL(value) { return url }

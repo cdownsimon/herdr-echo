@@ -154,7 +154,7 @@ export function closePage(store, space, id) {
 export function samePage(a, b) {
   const key = url => {
     const file = filePathOf(url);
-    if (file) return "file:" + file.replace(/^\/private(?=\/(?:tmp|var|etc)\/)/, "");
+    if (file) return JSON.stringify([file.replace(/^\/private(?=\/(?:tmp|var|etc)\/)/, ""), url.match(/[?#].*$/)?.[0] ?? ""]);
     try {
       const u = new URL(url);
       u.hash = "";

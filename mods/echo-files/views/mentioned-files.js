@@ -1,5 +1,5 @@
 import { withAlpha, visibleExec, visibleHc, activityIndicator, avatarMaterial, Crossfade, focusMainPane, glassLook, glassMaterial, glassSurface, gradient, clearScrollHover, scrollHover, OverlayMotion, palette, prime, reduceMotion, safeZoom, searchPopupLayout, scrollSideInset, scrollThumbWidth, scrollTopInset, SlidingHighlight, springMotion } from "../hig-ui.js";
-import { closeOverlay, focused, home, panes, props, setShared, settings, shared, spaces, terminals } from "herdr";
+import { appHome, closeOverlay, focused, home, panes, props, setShared, settings, shared, spaces, terminals } from "herdr";
 import { PathBuilder, div, svg } from "gpui-kit";
 import { h_flex, Input, InputState, v_flex } from "gpui-base";
 import {
@@ -246,6 +246,27 @@ function mentionScrollFade(owner, edge, color) {
   return edge === "top" ? fade.top(0) : fade.bottom(0);
 }
 
+function codexTitle(title) {
+  // Ignore the animated status glyph and the directory suffix in Codex's window title.
+  return title?.replace(/^[\u2800-\u28ff]\s+/u, "").replace(/ \| [^|]+$/, "").trim();
+}
+
+async function codexMentions(origin, title) {
+  try {
+    const info = await visibleHc(["get", origin.terminal, "--json"]);
+    if (info.code !== 0) return [];
+    const terminal = JSON.parse(info.stdout);
+    // A terminal can set its own title and app label. Check the actual foreground process.
+    if (terminal.foreground?.name !== "codex" || terminal.foreground.cwd !== origin.cwd
+        || codexTitle(terminal.title) !== title) return [];
+    const helper = appHome() + "/mods/echo-files/codex_mentions.py";
+    const result = await visibleExec("python3", ["-I", "-B", helper, origin.cwd, title], { timeout: 1500 });
+    return result.code === 0 ? mentionEntries(result.stdout, origin.cwd, home()) : [];
+  } catch {
+    return [];
+  }
+}
+
 function liveMentionOrigin() {
   const f = focused();
   if (!f?.terminal) return {};
@@ -266,6 +287,8 @@ export const mentionMethods = {
     if (origin.pane == null)
       return terminals().some(t => t.address === origin.terminal && t.state === "live");
     const pane = panes().find((p) => p.pane === origin.pane);
+    if (this.mentionThreadTitle && (pane?.app !== "codex" || (pane.cwd && pane.cwd !== origin.cwd)
+        || codexTitle(pane.title) !== this.mentionThreadTitle)) return false;
     return Boolean(pane && pane.tab === origin.tab && pane.terminal === origin.terminal);
   },
 
@@ -282,8 +305,12 @@ export const mentionMethods = {
       return;
     }
     if (this.mentionOverlay) setShared(MENTIONS_OVERLAY, this.mentionOverlay);
+    const pane = origin.pane && panes().find(p => p.pane === origin.pane);
+    // A Codex terminal can switch conversations without changing its address or folder.
+    this.mentionCodex = pane?.app === "codex" && origin.on == null && !origin.terminal?.includes("/");
+    this.mentionThreadTitle = this.mentionCodex && origin.cwd ? codexTitle(pane.title) : null;
     const live = this.mentionOriginLive(origin);
-    const cached = live ? cachedMentions(origin) : null;
+    const cached = live && !this.mentionCodex ? cachedMentions(origin) : null;
     this.mentionRoot = cached?.root ?? null;
     this.mentionOrigin = origin;
     this.mentionRows = cached?.rows ?? [];
@@ -397,6 +424,13 @@ export const mentionMethods = {
     }
     const entries = mentionEntries(Array.isArray(text) ? text.join("\n") : text, origin.cwd,
       origin.on == null ? home() : null, { on: origin.on });
+    if (this.mentionThreadTitle) {
+      const extra = await codexMentions(origin, this.mentionThreadTitle);
+      if (stale()) return;
+      // Bound each source separately. A page of unresolved screen tokens must not crowd out real paths.
+      const seen = new Set(entries.map(entry => entry.path));
+      for (const entry of extra) if (!seen.has(entry.path)) entries.push(entry);
+    }
     const paths = [...new Set(entries.flatMap(entry => mentionVariants(entry, entry.path)))];
     const { root, existing } = paths.length
       ? await probeMentions(paths, origin, origin.cwd) : { root: null, existing: new Map() };
@@ -432,7 +466,7 @@ export const mentionMethods = {
     this.mentionSnap = true;
     this.mentionScanned = true;
     this.mentionWarm = false;
-    cacheMentionRows(origin, root, this.mentionRows);
+    if (!this.mentionCodex) cacheMentionRows(origin, root, this.mentionRows);
   },
 
   async resolveMentionTyped(raw) {

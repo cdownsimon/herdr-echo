@@ -225,6 +225,12 @@ test("a Files request targets a local space and reuses a file page after URL enc
   const pages = [{ id: "web", url: "https://example.com/" }, { id: "file", url: "file:///repo/a%20%23+.html" }];
   const store = { spaces: { files: { active: "web", pages } } };
   assert.deepEqual(openUrl(store, target.id, request.url).spaces.files, { active: "file", pages });
+  for (const suffix of ["?mode=compact", "#details", "?mode=compact#details"]) {
+    const variant = request.url + suffix;
+    assert.equal(samePage(variant, request.url), false);
+    assert.equal(openUrl(store, target.id, variant, () => "new").spaces.files.active, "new");
+  }
+  assert.equal(samePage("file:///repo/a%23b.html", "file:///repo/a#b.html"), false);
 });
 
 test("pages stay live for spaces with a Browser tab and for the space showing a page", () => {
@@ -813,9 +819,11 @@ test("reactive slot changes publish before the first heartbeat and retirement le
   await resize(710);
   assert.equal(slot().slot.zoom, 1.25);
   assert.equal(slot().slot.dark, false, "the selected surface overrides the Mac appearance");
+  assert.equal(slot().slot.surface, loadThemeJson("echo-light").colors.surface);
   env.setTheme("echo-dark");
   await flush();
   assert.equal(slot().slot.dark, true);
+  assert.equal(slot().slot.surface, loadThemeJson("echo-dark").colors.surface);
   env.settings.zoom = 1.5;
   await resize(720);
   assert.equal(slot().slot.zoom, 1.5);

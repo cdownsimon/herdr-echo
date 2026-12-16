@@ -177,7 +177,7 @@ func runBrowserIntegration() throws {
         var slot: [String: Any] = ["host": ["x": 80, "y": 80, "width": 960, "height": 340], "zoom": zoom,
                                    "width": 432 - 2 * gutter, "height": 244 - 2 * gutter,
                                    "right": inset + (chrome?["right"] ?? 0), "bottom": inset,
-                                   "radius": 18 * zoom - gutter, "tab": tab, "pane": pane]
+                                   "radius": 18 * zoom - gutter, "tab": tab, "pane": pane, "surface": "#17181d"]
         slot["chrome"] = chrome
         var report: [String: Any] = ["time": Date().timeIntervalSince1970 * 1000, "slot": slot,
                                      "active": focusPage == nil ? "blank" : "stop",
@@ -507,24 +507,28 @@ private func checkPages(_ browser: Browser, requestFocus: (Bool) throws -> Void,
         func alpha(_ x: CGFloat, _ y: CGFloat) -> CGFloat {
             png.colorAt(x: Int(x * scale), y: png.pixelsHigh - 1 - Int(y * scale))!.alphaComponent
         }
+        let background = png.colorAt(x: Int(scale), y: Int(scale))!
         func hasInk(_ view: NSView) -> Bool {
             let frame = view.convert(view.bounds, to: browser.content)
             for y in stride(from: frame.minY, to: frame.maxY, by: 1) {
-                for x in stride(from: frame.minX, to: frame.maxX, by: 1) where alpha(x, y) > 0.1 { return true }
+                for x in stride(from: frame.minX, to: frame.maxX, by: 1) {
+                    if png.colorAt(x: Int(x * scale), y: png.pixelsHigh - 1 - Int(y * scale)) != background { return true }
+                }
             }
             return false
         }
-        try check(alpha(1, browser.chrome.frame.midY) == 0 && hasInk(browser.back) && hasInk(browser.field) &&
-                  hasInk(browser.forward) && hasInk(browser.reload), "missing toolbar controls or opaque glass on \(id)")
+        try check(browser.content.layer?.backgroundColor?.alpha == 1 && alpha(1, browser.chrome.frame.midY) == 1 &&
+                  hasInk(browser.back) && hasInk(browser.openFile) && hasInk(browser.field) &&
+                  hasInk(browser.forward) && hasInk(browser.reload), "missing controls or cached text can bleed through on \(id)")
         let page = browser.pageArea.frame
         if id == "blank" {
-            try check(alpha(10, 10) == 0 && hasInk(browser.notice), "blank page background or notice")
+            try check(alpha(1, 1) == 0 && alpha(page.midX, 10) == 1 && hasInk(browser.notice), "blank page background or notice")
         } else {
             try check(alpha(1, 1) == 0 && alpha(size.width - 2, 1) == 0 &&
                       alpha(1, page.maxY - 2) == 1 && alpha(size.width - 2, page.maxY - 2) == 1 &&
                       alpha(page.midX, page.midY) == 1, "webpage must have only bottom corners rounded")
             if !browser.findBar.isHidden {
-                try check(alpha(1, browser.findBar.frame.midY) == 0 && hasInk(browser.findField), "missing Find bar or wrong page origin")
+                try check(alpha(1, browser.findBar.frame.midY) == 1 && hasInk(browser.findField), "missing Find bar or wrong page origin")
             }
         }
         return path
@@ -619,7 +623,7 @@ private func checkPages(_ browser: Browser, requestFocus: (Bool) throws -> Void,
     try check(Page(id: "../../unsafe", url: nil, fileFolder: nil).nextStandinPath() == nil, "unsafe stand-in path")
     let withoutFind = try snapshot("stop", after: withFind)
     try wait("retained underlay did not expire") { !FileManager.default.fileExists(atPath: image.path) }
-    print("passed full-panel PNGs, toolbar transparency, blank notice, Find, corners and delayed cleanup")
+    print("passed opaque full-panel PNGs, blank notice, Find, corners and delayed cleanup")
     loaded.evaluateJavaScript("window.open('/child', '_blank'); true")
     try wait("window.open did not reach pages.json") { (report()?["opened"] as? [[String: Any]])?.first?["opener"] as? String == "stop" }
     let opened = report()?["opened"] as? [[String: Any]]
@@ -697,4 +701,56 @@ private func checkPages(_ browser: Browser, requestFocus: (Bool) throws -> Void,
     RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
     try check(file.url == sibling && (report()?["opened"] as? [[String: Any]])?.count == 1, "popup escaped file scope")
     print("passed same-folder popup and blocked symlink and data URLs")
+
+    select("blank")
+    let draft = view("blank")
+    let hint = try snapshot("blank")
+    let hintChrome = report()?["standinChrome"] as? [String: Any]
+    func rejectFile() throws {
+        browser.field.stringValue = escape.path
+        browser.navigate()
+        try check(draft.url == nil && !draft.isLoading && browser.notice.stringValue.contains("⌘O") &&
+                  !browser.notice.isHidden && !browser.reload.isEnabled, "invalid local input became a search or lost guidance")
+    }
+    try rejectFile()
+    _ = try snapshot("blank", after: hint)
+    let errorChrome = report()?["standinChrome"] as? [String: Any]
+    try check(hintChrome?["noticeID"] as? String != errorChrome?["noticeID"] as? String, "hint and error share snapshot identity")
+    browser.field.stringValue = "editing"
+    browser.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: browser.field))
+    try check(browser.notice.stringValue == Browser.emptyNotice, "stale error while editing")
+    try rejectFile()
+    panel.makeKey()
+    panel.makeFirstResponder(browser.field)
+    let draftEditor = browser.field.currentEditor() as! NSTextView
+    try check(browser.control(browser.field, textView: draftEditor, doCommandBy: #selector(NSResponder.cancelOperation(_:))) &&
+              browser.field.stringValue.isEmpty && browser.notice.stringValue == Browser.emptyNotice, "stale error after Escape")
+    try rejectFile()
+    select("fail")
+    select("blank")
+    try check(browser.notice.stringValue == Browser.emptyNotice, "stale error after page switch")
+    try shortcut("o", .command)
+    try wait("Open Local File sheet") { panel.attachedSheet is NSOpenPanel }
+    (panel.attachedSheet as? NSOpenPanel)?.cancel(nil)
+    try wait("file picker cancellation") { panel.attachedSheet == nil && editing() }
+    try check(draft.url == nil && browser.field.stringValue.isEmpty, "picker cancellation navigated")
+    let decorated = URL(string: local.absoluteString + "?mode=compact#heading")!
+    let address = browser.field.currentEditor() as! NSTextView
+    address.string = decorated.absoluteString
+    address.insertNewline(nil)
+    try wait("pasted local URL on New Page") { draft.title == "Local" && !draft.isLoading && !draft.isHidden }
+    try check(draft.url == decorated && browser.field.stringValue == decorated.absoluteString &&
+              browser.page(for: draft)?.fileFolder == resolvedFileURL(folder), "lost URL or folder")
+    browser.field.stringValue = "http://127.0.0.1:\(server.port!)/notitle"
+    browser.navigate()
+    try wait("navigate away from local page") { draft.url?.scheme == "http" && !draft.isLoading && draft.canGoBack }
+    browser.goBack()
+    try wait("Back from web to file") { draft.url == decorated && !draft.isLoading && draft.canGoForward }
+    browser.goForward()
+    try wait("Forward to web") { draft.url?.scheme == "http" && !draft.isLoading }
+    try FileManager.default.removeItem(at: local)
+    browser.goBack()
+    try wait("reported unavailable history entry") { !browser.notice.isHidden && browser.notice.stringValue.contains("no longer available") }
+    try check(draft.url?.scheme == "http", "unavailable history entry replaced web page")
+    print("passed local address entry, isolated file access, error dismissal, query, fragment and web history")
 }

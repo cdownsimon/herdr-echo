@@ -37,11 +37,16 @@ async function fixture(t, on = null) {
       spaces: () => [{ id: "s", name: env.spaceName, active: true, tabs: [{ id: "tab", active: true }] }], panes: () => origin.pane ? [origin] : [],
       terminals: () => env.terminals ?? [],
       focused: () => origin, props: () => ({ overlay: "ov", ...env.props }),
-      hc: async args => { env.reads.push(plain(args)); await env.readGate; return { code: env.readCode ?? 0, stdout: JSON.stringify({ text: env.text }) }; },
+      hc: async args => {
+        env.reads.push(plain(args));
+        if (args[0] === "get") return { code: 0, stdout: JSON.stringify(env.terminalInfo) };
+        await env.readGate;
+        return { code: env.readCode ?? 0, stdout: JSON.stringify({ text: env.text, ...env.readInfo }) };
+      },
       exec: async (bin, args, options) => {
         env.probes.push({ bin, args, options: plain(options) });
         const result = spawnSync(bin, args, { encoding: "utf8", timeout: options.timeout,
-          env: { ...process.env, HOME: on ? homeDir : temp } });
+          env: { ...process.env, HOME: on ? homeDir : temp, CODEX_HOME: join(homeDir, ".codex") } });
         if (result.error) throw result.error;
         return { code: result.status, stdout: result.stdout };
       },
@@ -50,7 +55,7 @@ async function fixture(t, on = null) {
       settings: () => ({ dark: env.dark, zoom: env.zoom }), shared: key => env.store.get(key), setShared: (key, value) => env.store.set(key, value),
       run: (...args) => env.ran.push(args),
       window: () => ({ active: true }),
-      appHome() {}, readTextFile() {}, watchFolder() {}, layout() {},
+      appHome: () => join(import.meta.dirname, "../../.."), readTextFile() {}, watchFolder() {}, layout() {},
     },
     "gpui-kit": { View: class {}, div: element, svg: icon => element().child(icon), image: element,
       PathBuilder: { fill: element, stroke: element },
@@ -136,6 +141,83 @@ test("mention extraction accepts preview types and explicit paths, rejects schem
   const many = f.paths(Array.from({ length: 120 }, (_, i) => i + ".js").join(" "));
   assert.equal(many.length, 80);
   assert.equal(many.at(-1), join(f.cwd, "40.js"));
+});
+
+function codexFixture(f) {
+  Object.assign(f.origin, { app: "codex", title: "⠸ Build UI | work" });
+  f.terminalInfo = { title: f.origin.title, foreground: { name: "codex", cwd: f.cwd } };
+  f.readInfo = { complete: false, how: "screen", why: "working" };
+  const dir = join(f.homeDir, ".codex");
+  mkdirSync(dir, { recursive: true });
+  execFileSync("python3", ["-c", `
+import json, sqlite3, sys
+cwd = sys.argv[1]
+with sqlite3.connect("state_5.sqlite") as db:
+    db.execute("CREATE TABLE threads (id TEXT, cwd TEXT, name TEXT, archived INTEGER)")
+    db.executemany("INSERT INTO threads VALUES (?,?,?,0)", [
+        ("one",cwd,"Build UI"), ("two",cwd,"Another task"), ("three",cwd+"/other","Build UI"),
+        ("four",cwd,"Duplicate"), ("five",cwd,"Duplicate")])
+with sqlite3.connect("thread_history_1.sqlite") as db:
+    db.execute("CREATE TABLE thread_items (thread_id TEXT, rollout_ordinal INTEGER, item_type TEXT, item_json TEXT)")
+    for i, (thread, item) in enumerate([
+        ("one",dict(type="userMessage",content=[dict(type="text",text="earlier.md")])),
+        ("one",dict(type="fileChange",status="completed",changes=[dict(path="changed.js",diff="private.md")])),
+        ("one",dict(type="agentMessage",text="[note](docs/my note.md:17) visible.md:5")),
+        ("one",dict(type="commandExecution",aggregatedOutput="private.md")),
+        ("one",dict(type="reasoning",text="private.md")),
+        ("two",dict(type="agentMessage",text="second.md")),
+        ("three",dict(type="agentMessage",text="private.md")),
+        ("four",dict(type="agentMessage",text="private.md")),
+        ("five",dict(type="agentMessage",text="private.md"))]):
+        db.execute("INSERT INTO thread_items VALUES (?,?,?,?)",(thread,i,item["type"],json.dumps(item)))
+`, f.cwd], { cwd: dir });
+  for (const file of ["earlier.md", "changed.js", "docs/my note.md", "visible.md", "second.md", "private.md"])
+    f.write(join(f.cwd, file));
+}
+
+test("Codex supplements partial and stitched reads from only the matching thread, without caching transcript rows", async t => {
+  const f = await fixture(t);
+  codexFixture(f);
+  const rows = await f.scan("visible.md:2");
+  assert.deepEqual(rows.map(r => [r.path.slice(f.cwd.length + 1), r.location]), [
+    ["visible.md", ":2"], ["docs/my note.md", ":17"], ["changed.js", null], ["earlier.md", null],
+  ]);
+  f.query("note.md:17");
+  assert.deepEqual(plain(f.picker.mentionFiltered), [rows[1]]);
+  f.origin.title = "⠏ Build UI | work";
+  assert.equal(f.picker.mentionOriginLive(), true);
+  assert.ok(!JSON.stringify([...f.storage]).includes("earlier.md"));
+  f.readInfo = { complete: true, how: "stitched" };
+  f.origin.title = f.terminalInfo.title = "Another task | work";
+  assert.equal(f.picker.mentionOriginLive(), false);
+  await f.submit(false);
+  assert.deepEqual(f.opened, []);
+  assert.deepEqual((await f.scan("")).map(r => r.path), [join(f.cwd, "second.md")]);
+  const noise = Array.from({ length: 80 }, (_, i) => i + ".js").join(" ");
+  assert.deepEqual((await f.scan(noise)).map(r => r.path), [join(f.cwd, "second.md")]);
+  for (const name of ["Duplicate", "Unknown"]) {
+    f.origin.title = f.terminalInfo.title = name + " | work";
+    assert.deepEqual((await f.scan("visible.md")).map(r => r.path), [join(f.cwd, "visible.md")]);
+  }
+});
+
+test("Codex history fails closed on missing storage, process mismatch, SSH and other programs", async t => {
+  const f = await fixture(t);
+  Object.assign(f.origin, { app: "codex", title: "Build UI | work" });
+  f.terminalInfo = { title: f.origin.title, foreground: { name: "codex", cwd: f.cwd } };
+  assert.equal((await f.scan("")).length, 0);
+  codexFixture(f);
+  f.terminalInfo.foreground.name = "sh";
+  assert.deepEqual(await f.scan(""), []);
+  f.origin.app = "agy";
+  const remote = await fixture(t, "vps");
+  codexFixture(remote);
+  for (const ui of [f, remote]) {
+    ui.reads.length = ui.probes.length = 0;
+    assert.deepEqual(await ui.scan(""), []);
+    assert.deepEqual(ui.reads.map(args => args[0]), ["read"]);
+    assert.equal(ui.probes.length, 0);
+  }
 });
 
 test("indented terminal wraps reconstruct the agy path and paths split across up to four lines", async t => {

@@ -1,6 +1,7 @@
 import AppKit
 import CoreServices
 import CryptoKit
+import UniformTypeIdentifiers
 import WebKit
 
 final class BrowserPanel: NSPanel {
@@ -75,6 +76,7 @@ struct StandinMetadata: Encodable {
     struct Chrome: Encodable {
         let height: CGFloat
         let findOpen, noticeVisible, webVisible: Bool
+        let noticeID: String?
     }
     let standinChrome: Chrome
     let standinPrevious: String?
@@ -113,7 +115,7 @@ final class Page {
     }
     var message: String?
     var web: WKWebView?
-    let fileFolder: URL?
+    var fileFolder: URL?
     var requestedFile: String?
     var fileWatch: FileWatch?
     var lastShown = Date.distantPast
@@ -146,11 +148,12 @@ final class Browser: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     private let frontmost: () -> NSRunningApplication?
     let panel = BrowserPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     let content = NSView(), chrome = NSView(), pageArea = NSView()
-    let field = NSTextField(), back = ToolbarButton(), forward = ToolbarButton(), reload = ToolbarButton()
+    let field = NSTextField(), back = ToolbarButton(), forward = ToolbarButton(), reload = ToolbarButton(), openFile = ToolbarButton()
     let findBar = NSStackView(), findField = NSTextField()
     private var chromeHeight: NSLayoutConstraint!, pageTop: NSLayoutConstraint!
     private var zoom: CGFloat = 1
     let notice = NSTextField(wrappingLabelWithString: "")
+    private var addressError = false
     private var pages: [String: Page] = [:]
     private var shown: Page?
     private var appliedSeq: Int?
@@ -223,7 +226,8 @@ final class Browser: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         panel.contentView = content
         content.addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
                                               owner: self, userInfo: nil))
-        // Herdr paints the continuous glass or pane surface beneath this clear toolbar.
+        // Cover the cached image below the panel, including behind translucent controls.
+        content.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
         let bar = NSStackView()
         bar.spacing = 4
         bar.orientation = .horizontal
@@ -241,6 +245,7 @@ final class Browser: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         }
         button(back, "Back", "chevron.left", #selector(goBack), in: bar)
         button(forward, "Forward", "chevron.right", #selector(goForward), in: bar)
+        button(openFile, "Open Local File (⌘O)", "folder", #selector(chooseFile), in: bar)
         field.placeholderString = "Search Google or enter an address"
         field.setAccessibilityLabel("Search or address")
         field.bezelStyle = .roundedBezel
@@ -248,6 +253,7 @@ final class Browser: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         field.lineBreakMode = .byTruncatingMiddle
         field.setContentHuggingPriority(.defaultLow, for: .horizontal)
         field.target = self
+        field.cell?.sendsActionOnEndEditing = false
         field.delegate = self
         field.action = #selector(navigate)
         bar.addArrangedSubview(field)
@@ -268,9 +274,6 @@ final class Browser: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         notice.textColor = .secondaryLabelColor
         notice.alignment = .center
         notice.stringValue = Browser.emptyNotice
-        // Fully clear pixels pass clicks through to Herdr. Keep the glass visible behind the empty page.
-        pageArea.wantsLayer = true
-        pageArea.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.01).cgColor
         panel.clickBackground = { [weak self] point in
             guard let self, let web = self.shown?.web,
                   focusAddressOnClick(at: point, pageArea: self.pageArea.frame, webHidden: web.isHidden) else { return false }
@@ -505,6 +508,12 @@ final class Browser: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         back.isEnabled = page?.web?.canGoBack ?? false
         forward.isEnabled = page?.web?.canGoForward ?? false
         showLoading(page?.web?.isLoading ?? false)
+        restoreNotice()
+    }
+
+    private func restoreNotice() {
+        addressError = false
+        let page = shown
         if let text = page?.message ?? (page?.url == nil ? Browser.emptyNotice : nil) {
             notice.stringValue = text
             notice.isHidden = false
@@ -567,9 +576,11 @@ final class Browser: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         let chromeFrame = chrome.frame, findFrame = findBar.frame, pageFrame = pageArea.frame, noticeFrame = notice.frame
         let size = content.bounds.size, scale = panel.backingScaleFactor > 0 ? panel.backingScaleFactor : 2
         let radius = self.radius, needsWeb = !web.isHidden
+        let surface = content.layer?.backgroundColor ?? NSColor.windowBackgroundColor.cgColor
         // Capture geometry with the bitmaps, before WebKit and the writer finish asynchronously.
         let geometry = StandinMetadata.Chrome(height: chromeFrame.height, findOpen: !findBar.isHidden,
-                                             noticeVisible: !notice.isHidden, webVisible: needsWeb)
+                                             noticeVisible: !notice.isHidden, webVisible: needsWeb,
+                                             noticeID: notice.isHidden ? nil : String(notice.stringValue.hashValue))
         let document = page.document
         let file = URL(fileURLWithPath: home).appendingPathComponent(path)
         snapshotInFlight = page
@@ -581,7 +592,7 @@ final class Browser: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
                 return
             }
             snapshotWriter.async {
-                let image = compositeFullStandin(contentSize: size, scale: scale, radius: radius,
+                let image = compositeFullStandin(contentSize: size, scale: scale, radius: radius, surface: surface,
                                                  chromeFrame: chromeFrame, chromeImage: chromeImage,
                                                  findFrame: findFrame, findImage: findImage,
                                                  pageFrame: pageFrame, webImage: webImage,
@@ -645,7 +656,7 @@ final class Browser: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         field.font = .systemFont(ofSize: min(18, max(11, 12 * zoom)))
         findField.font = field.font
         chromeHeight.constant = min(52, max(32, (36 * zoom).rounded()))
-        for button in [back, forward, reload] {
+        for button in [back, forward, openFile, reload] {
             button.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: min(19, max(12, 13 * zoom)), weight: .medium)
         }
         for page in pages.values { page.web?.pageZoom = zoom }
@@ -658,6 +669,7 @@ final class Browser: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     }
 
     func controlTextDidChange(_ notification: Notification) {
+        if notification.object as? NSTextField === field, addressError { restoreNotice() }
         scheduleSnapshot(delay: 0.05)
     }
 
@@ -666,6 +678,7 @@ final class Browser: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
             if control === field {
                 field.abortEditing()
                 field.stringValue = addressText(shown?.url)
+                if addressError { restoreNotice() }
                 scheduleSnapshot(delay: 0.05)
                 focusDocument()
             } else { closeFind() }
@@ -708,17 +721,50 @@ final class Browser: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         scheduleSnapshot()
     }
 
+    @objc func chooseFile() {
+        guard let web = shown?.web, panel.attachedSheet == nil else { return }
+        let picker = NSOpenPanel()
+        picker.allowedContentTypes = [.html]
+        picker.message = "Choose an HTML file. The page can read files in its folder."
+        presentSheet(picker.beginSheetModal, for: web) { [weak self] accepted in
+            guard accepted, let self, let page = self.shown, page.web === web, let url = picker.url else { return }
+            if let current = page.fileFolder, let folder = htmlFolder(url),
+               folder != current || web.url.flatMap(resolvedFileURL) == nil {
+                // Keep each existing WebKit view confined to its original folder.
+                self.opened = appendOpened(self.opened, url: url.absoluteString, opener: page.id)
+                self.publish()
+                return
+            }
+            self.field.abortEditing()
+            self.field.stringValue = addressText(url)
+            self.navigate()
+        }
+    }
+
     @objc func navigate() {
         guard let page = shown else { return }
-        guard let url = addressFieldURL(field.stringValue, from: page.web?.url, within: page.fileFolder) else {
-            message("Enter a web address, a file URL within this page's folder, or words to search for.")
+        let value = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = addressFieldURL(value, from: page.web?.url, within: page.fileFolder) else {
+            addressError = true
+            if looksLikeFile(value) {
+                notice.stringValue = page.fileFolder != nil && addressFieldURL(value) != nil
+                    ? "Use Open Local File (⌘O) to open this file in a new page."
+                    : "Can’t open this file. Choose a readable .html or .htm file with Open Local File (⌘O)."
+            } else {
+                notice.stringValue = "Enter a web address or search terms."
+            }
+            notice.isHidden = false
+            scheduleSnapshot(delay: 0.05)
             return
+        }
+        if url.isFileURL, page.fileFolder == nil {
+            page.fileFolder = resolvedFileURL(url.deletingLastPathComponent())
         }
         let web = page.web ?? makeView(for: page)
         page.url = url
         reload.isEnabled = true
         page.message = nil
-        notice.isHidden = true
+        restoreNotice()
         load(url, in: page, web: web)
         scheduleSnapshot(delay: 0.05)
         if !web.isHidden { panel.makeFirstResponder(web) }
@@ -735,8 +781,7 @@ final class Browser: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     }
     func message(_ text: String) {
         shown?.message = text
-        notice.stringValue = text
-        notice.isHidden = false
+        restoreNotice()
         scheduleSnapshot(delay: 0.05)
     }
 
@@ -745,7 +790,7 @@ final class Browser: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         guard let page = page(for: webView) else { return }
         page.message = nil
-        if page === shown { notice.isHidden = true }
+        if page === shown { addressError = false; notice.isHidden = true }
     }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         guard (error as NSError).code != NSURLErrorCancelled, let page = page(for: webView) else { return }
@@ -761,8 +806,11 @@ final class Browser: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         }
         guard let url = action.request.url, let scheme = url.scheme?.lowercased() else { decisionHandler(.cancel); return }
         if scheme == "file" {
-            guard let page = page(for: webView), allowsFile(action, in: page, requested: page.requestedFile) else {
+            guard let page = page(for: webView) else { decisionHandler(.cancel); return }
+            let history = action.navigationType == .backForward && action.targetFrame?.isMainFrame == true
+            guard allowsFile(action, in: page, requested: page.requestedFile, history: history) else {
                 decisionHandler(.cancel)
+                if history, page === shown { message("This local file is no longer available in the page’s folder.") }
                 return
             }
             page.requestedFile = nil
@@ -773,11 +821,11 @@ final class Browser: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         decisionHandler(localFrame || ["http", "https"].contains(scheme) ? .allow : .cancel)
     }
 
-    private func allowsFile(_ action: WKNavigationAction, in page: Page, requested: String? = nil) -> Bool {
+    private func allowsFile(_ action: WKNavigationAction, in page: Page, requested: String? = nil, history: Bool = false) -> Bool {
         guard action.targetFrame?.isMainFrame != false, let folder = page.fileFolder,
               let target = action.request.url.flatMap(resolvedFileURL) else { return false }
         let source = action.sourceFrame.isMainFrame ? action.sourceFrame.request.url.flatMap(resolvedFileURL)?.path : nil
-        return allowsFileNavigation(to: target.path, from: source, within: folder.path, requested: requested)
+        return allowsFileNavigation(to: target.path, from: source, within: folder.path, requested: history ? target.path : requested)
     }
 
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
@@ -816,6 +864,11 @@ final class Browser: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
             alert.accessoryView = input
             alert.window.initialFirstResponder = input
         }
+        presentSheet(alert.beginSheetModal, for: web, completion: completion)
+    }
+
+    private func presentSheet(_ begin: (NSWindow, @escaping (NSApplication.ModalResponse) -> Void) -> Void,
+                              for web: WKWebView, completion: @escaping (Bool) -> Void) {
         let wasKey = panel.isKeyWindow
         dialogActive = true
         let activeFrontmost = NSWorkspace.shared.frontmostApplication?.processIdentifier
@@ -823,7 +876,7 @@ final class Browser: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
             if #available(macOS 14, *) { NSApp.activate() }
             else { NSApp.activate(ignoringOtherApps: true) }
         }
-        alert.beginSheetModal(for: panel) { [weak self] response in
+        begin(panel) { [weak self] response in
             // AppKit does not automatically return key status to a nonactivating panel.
             DispatchQueue.main.async {
                 if let self {
@@ -836,11 +889,11 @@ final class Browser: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
                         }
                         if wasKey, self.foregroundAllowed(pid) {
                             self.panel.makeKey()
-                            self.panel.makeFirstResponder(web)
+                            self.panel.makeFirstResponder(web.isHidden ? self.field : web)
                         }
                     }
                 }
-                completion(response == .alertFirstButtonReturn)
+                completion(response == .alertFirstButtonReturn || response == .OK)
             }
         }
     }
@@ -933,6 +986,7 @@ final class Browser: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         let key = e.charactersIgnoringModifiers?.lowercased() ?? ""
         if mods == .command {
             if key == "l" { panel.makeFirstResponder(field); field.selectText(nil); return true }
+            if key == "o" { chooseFile(); return true }
             if key == "r" { reloadPage(); return true }
             if key == "[" { goBack(); return true }
             if key == "]" { goForward(); return true }
@@ -1319,6 +1373,10 @@ final class Browser: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
                         self.scheduleSnapshot(delay: 0.05)
                     }
                 }
+                if self.approvedDock?.slot.surface != slot.surface || self.approvedDock == nil {
+                    self.content.layer?.backgroundColor = slot.paneColor.cgColor
+                    self.scheduleSnapshot(delay: 0.05)
+                }
                 let resized = self.approvedDock?.window.target.size != window.target.size
                 if self.approvedDock?.window.target != window.target || self.approvedDock?.panelFrame != self.panel.frame {
                     let frame = self.panel.backingAlignedRect(window.target, options: .alignAllEdgesNearest)
@@ -1372,7 +1430,7 @@ final class Browser: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     }
 }
 
-func compositeFullStandin(contentSize: CGSize, scale: CGFloat, radius: CGFloat,
+func compositeFullStandin(contentSize: CGSize, scale: CGFloat, radius: CGFloat, surface: CGColor,
                           chromeFrame: CGRect, chromeImage: CGImage, findFrame: CGRect, findImage: CGImage?,
                           pageFrame: CGRect, webImage: CGImage?, noticeFrame: CGRect, noticeImage: CGImage?) -> CGImage? {
     guard let context = CGContext(data: nil, width: Int((contentSize.width * scale).rounded()),
@@ -1380,18 +1438,16 @@ func compositeFullStandin(contentSize: CGSize, scale: CGFloat, radius: CGFloat,
                                   bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                                   bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
     context.scaleBy(x: scale, y: scale)
-    context.clear(CGRect(origin: .zero, size: contentSize))
-    if let webImage {
-        context.saveGState()
-        // Extend the top arcs beyond the webpage so only its bottom corners are clipped.
-        let r = max(0, min(radius, pageFrame.width / 2, pageFrame.height / 2))
-        var clip = pageFrame
-        clip.size.height += r
-        context.addPath(CGPath(roundedRect: clip, cornerWidth: r, cornerHeight: r, transform: nil))
-        context.clip()
-        context.draw(webImage, in: pageFrame)
-        context.restoreGState()
-    }
+    // Match the live panel and cover the previous PNG while keeping the lower corners clear.
+    let bounds = CGRect(origin: .zero, size: contentSize)
+    let r = max(0, min(radius, bounds.width / 2, bounds.height / 2))
+    var clip = bounds
+    clip.size.height += r
+    context.addPath(CGPath(roundedRect: clip, cornerWidth: r, cornerHeight: r, transform: nil))
+    context.clip()
+    context.setFillColor(surface)
+    context.fill(bounds)
+    if let webImage { context.draw(webImage, in: pageFrame) }
     context.draw(chromeImage, in: chromeFrame)
     if let findImage { context.draw(findImage, in: findFrame) }
     if let noticeImage { context.draw(noticeImage, in: noticeFrame) }

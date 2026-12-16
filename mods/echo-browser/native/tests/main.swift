@@ -83,7 +83,7 @@ for input in ["", "file:relative", "file://remote/a", "file:////remote/a", "file
     precondition(browserURL(input) == nil)
 }
 precondition(browserURL("file:///private/tmp/a%20%23.htm")?.absoluteString == "file:///private/tmp/a%20%23.htm")
-precondition(addressText(browserURL("file:///private/tmp/a%20%23.htm")) == "file:///private/tmp/a #.htm")
+precondition(addressText(browserURL("file:///private/tmp/a%20%23.htm")) == "file:///private/tmp/a%20%23.htm")
 // The address field searches Google for anything that isn't an address.
 for (input, expected) in [
     ("searching some keyword", "https://www.google.com/search?q=searching%20some%20keyword"),
@@ -97,10 +97,13 @@ for (input, expected) in [
     ("127.0.0.1:8000/a", "http://127.0.0.1:8000/a"), ("192.168.1.10", "https://192.168.1.10"),
     ("devbox:8080", "https://devbox:8080"), ("[::1]:9000", "http://[::1]:9000"),
     ("HTTP://example.com", "HTTP://example.com"), ("see http://a.io now", "https://www.google.com/search?q=see%20http%3A%2F%2Fa.io%20now"),
+    ("http://localhost:3000/a b", "http://localhost:3000/a%20b"),
 ] {
     precondition(addressFieldURL(input)?.absoluteString == expected, "\(input) -> \(addressFieldURL(input)?.absoluteString ?? "nil")")
 }
-for input in ["", "   ", "file:///private/tmp/a", "https://user:pwd@example.com", "ftp://example.com"] {
+for input in ["", "   ", "file:///private/tmp/a", "https://user:pwd@example.com", "ftp://example.com",
+              "/Users/demo/Private/index.html", "~/private mockup.html", "./private.htm", "../report.html",
+              "//host/local.html", "file://host/private.html", "file:relative", "file:///tmp/%00.html"] {
     precondition(addressFieldURL(input) == nil, input)
 }
 
@@ -128,6 +131,16 @@ do {
     for file in [source, sibling, outside] { try Data().write(to: file) }
     try fs.createSymbolicLink(at: symlink, withDestinationURL: outside)
     let root = resolvedFileURL(folder)!
+    let decorated = URL(string: source.absoluteString + "?mode=small%20screen#heading")!
+    precondition(addressFieldURL(source.path) == source)
+    precondition(addressFieldURL(addressText(decorated)) == decorated)
+    precondition(addressFieldURL(addressText(decorated), from: sibling, within: root) == decorated)
+    precondition(addressFieldURL(symlink.path) == nil)
+    precondition(addressFieldURL(folder.path) == nil)
+    let other = folder.appendingPathComponent("private.txt")
+    try Data().write(to: other)
+    precondition(addressFieldURL(other.path) == nil)
+    precondition(addressFieldURL(other.absoluteString) == nil)
     precondition(addressFieldURL(addressText(source), from: source, within: root) == source)
     precondition(addressFieldURL(sibling.absoluteString, from: source, within: root) == sibling)
     precondition(addressFieldURL(outside.absoluteString, from: source, within: root) == nil)

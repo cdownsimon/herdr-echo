@@ -22,6 +22,7 @@ Clear the query and select **All** to restore your previous folds and scroll pos
 | Show Files, Source Control or Browser | ⌥⌘1, ⌥⌘2, ⌥⌘3 |
 | Toggle inspector, hide inspector, toggle sidebar | ⌥⌘I, ⌥⌘0, ⌘B |
 | Find, files mentioned by the active terminal | ⌘F, ⇧⌘O |
+| Open a local HTML file with Browser focused | ⌘O |
 | Choose space, previous or next space | ⌃1–9, ⌥⌘[ or ⌥⌘] |
 | Previous or next agent, copy terminal ID | ⌘[ or ⌘], ⌥⌘C |
 | Toggle Reduce Transparency | ⌥⇧⌘T |
@@ -34,14 +35,19 @@ Use `>` in Search for commands or `?` for shortcuts. Escape cancels Rename. Clos
 
 ![Rename Tab in Echo](screenshots/rename.png)
 
+## Open a local HTML file
+
+In a Browser tab, press **⌘O** or click the folder button. On a new page you can also paste a `file://` URL, an absolute path or a path starting with `~/`. Use **⌘O** to open a file from another folder on a separate page. Local URLs keep their query strings and fragments.
+
 ## What Echo can access
 
 - **Files and agents** read project directories, file contents and selected terminal output, including files mentioned in the active terminal. Previewing remote documents can stage copies on this Mac. Peek uses `hc read`. Commands can open external editors, launch agents and send files or prompts to a selected agent. That agent’s own services and policies apply.
+- **Mentioned Files** (⇧⌘O) can also read recent user and assistant messages and completed file paths from local Codex history in `$CODEX_HOME` or `~/.codex`. Echo opens the databases read-only after checking the foreground process. It requires one unarchived conversation matching the title and working directory. These results bypass the picker cache. An ambiguous match, missing history or remote session uses terminal output alone.
 - **Source Control** runs Git locally or on the selected host to read status, history and diffs. Explicit actions can change branches, stage, commit, reset, manage worktrees and contact configured remotes. Review the target repository before confirming a write.
-- **Browser** loads sites, favicons and links in WebKit. Non-address text in the address bar goes to Google Search. Requests originate on this Mac even for an SSH space. Local HTML pages can read their own directory. Open only trusted local content. Page addresses and session state can persist in Herdr.
+- **Browser** loads sites, favicons and links in WebKit. Search terms go to Google. Recognized local paths stay out of search even if the file is missing. Requests originate on this Mac even for an SSH space. Local HTML pages can read their own directory. Open only trusted local content. Page addresses and session state can persist in Herdr.
 - **Helpers** use AppKit, WebKit, AVFoundation, Quick Look and PDFKit. Swift compiles Browser during install and the preview host on demand. Python 3 reads document formats. Optional tools include Graphviz (`dot`), `mmdr` and FFmpeg. Echo stores state, preview snapshots and caches under the chosen Herdr home. Browser and preview helpers communicate with the local app and create local session files.
 
-![A Browser workspace tab and its page list](screenshots/browser.png)
+![Echo Browser showing a local HTML palette and the new folder button](screenshots/browser.png)
 
 ## Recovery
 

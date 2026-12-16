@@ -262,7 +262,9 @@ export default class Browser extends View {
       if (state) {
         state.pane = body.page?.pane ?? null;
         state.tabCapture = Boolean(shared(TAB_CAPTURE)?.token);
-        state.dark = isDark(palette(), cfg);
+        const colors = palette();
+        state.dark = isDark(colors, cfg);
+        state.surface = colors.surface;
         state.zoom = zoom;
         state.chrome = chromeInsets(body.root, zoom, body.view.inspectorWidth);
         // Notifications stay visible through the page instead of hiding it.
