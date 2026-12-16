@@ -1,12 +1,18 @@
-<p align="center"><img src="docs/echo.svg" width="92" alt=""></p>
+<p align="center"><img src="docs/echo.svg" width="104" alt=""></p>
 <h1 align="center">Echo</h1>
-<p align="center">A workspace for Herdr on Apple Silicon Macs</p>
+<p align="center">A Herdr layout for coding agents, terminals and Git on Apple Silicon Macs.</p>
+
+![Echo’s default dark theme with sample Codex, agy and Claude Code sessions, sidebar filters and a Git inspector](preview.png)
+
+<p align="center">
+  <a href="#install-the-beta">Install</a> ·
+  <a href="docs/tour.mp4">Tour</a> ·
+  <a href="docs/themes.md">18 themes</a> ·
+  <a href="docs/guide.md">Guide</a> ·
+  <a href="RECIPE.md">Recipe</a>
+</p>
 
 Keep an eye on running agents, split a terminal, inspect a diff and open a local site in the same workspace. Each space remembers its inspector. Search workspaces and agents in the sidebar, then drag across **All**, **Running**, **Needs You** and **Done** to narrow the list.
-
-![Echo showing two terminals and a Git history in a sample project](preview.png)
-
-[Watch the 12-second tour](docs/tour.mp4) · [Explore 18 themes](docs/themes.md) · [Shortcuts and permissions](docs/guide.md) · [Build recipe](RECIPE.md)
 
 ## Install the beta
 

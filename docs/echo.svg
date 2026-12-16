@@ -1,17 +1,38 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 128 128">
   <title>Echo</title>
   <defs>
-    <linearGradient id="sky" x2=".35" y2="1">
-      <stop stop-color="#303e60"/><stop offset="1" stop-color="#101726"/>
+    <linearGradient id="ocean" x1="0" y1="0" x2=".72" y2="1">
+      <stop stop-color="#69f4ef"/><stop offset=".38" stop-color="#1485ee"/>
+      <stop offset=".72" stop-color="#2838b6"/><stop offset="1" stop-color="#100c42"/>
     </linearGradient>
-    <linearGradient id="wave" x2=".82" y2=".75">
-      <stop stop-color="#94f3df"/><stop offset="1" stop-color="#88a5ff"/>
+    <linearGradient id="rim" x1=".18" y1="0" x2=".65" y2="1">
+      <stop stop-color="#e1ffff"/><stop offset=".5" stop-color="#59b6ff"/><stop offset="1" stop-color="#8873fa"/>
     </linearGradient>
+    <linearGradient id="wave" x1=".1" y1=".1" x2=".85" y2="1">
+      <stop stop-color="#dcffff"/><stop offset=".3" stop-color="#40e4ff"/>
+      <stop offset=".63" stop-color="#2079ff"/><stop offset=".86" stop-color="#a287ff"/><stop offset="1" stop-color="#fac4ff"/>
+    </linearGradient>
+    <linearGradient id="pearl" x1=".6" y1=".19" x2=".25" y2="1">
+      <stop stop-color="white"/><stop offset=".5" stop-color="#f0feff"/>
+      <stop offset=".83" stop-color="#a7eaff"/><stop offset="1" stop-color="#e6dfff"/>
+    </linearGradient>
+    <path id="tile" d="M64 3C91 3 104 3 115 14S125 40 125 64s1 39-10 50-24 11-51 11-40 0-51-11S3 88 3 64 2 25 13 14 37 3 64 3Z"/>
+    <clipPath id="clip"><use href="#tile"/></clipPath>
+    <path id="letter" d="M37 62H91A27 27 0 1 0 83 83"/>
   </defs>
-  <rect x="3" y="3" width="122" height="122" rx="32" fill="url(#sky)" stroke="#61769a" stroke-width="2"/>
-  <g fill="none" stroke-linecap="round" stroke-width="9">
-    <path stroke="url(#wave)" d="M98 84a40 40 0 1 1 0-40"/>
-    <path stroke="url(#wave)" d="M83 76a23 23 0 1 1 0-24"/>
-    <path stroke="#ebfbff" d="M65 64h36"/>
+  <use href="#tile" fill="url(#ocean)"/>
+  <g clip-path="url(#clip)">
+    <g fill="none" stroke="url(#wave)" transform="rotate(-16 64 64)">
+      <circle cx="64" cy="64" r="62" stroke-width="12" opacity=".53"/>
+      <circle cx="64" cy="64" r="56" stroke-width="1"/>
+      <circle cx="64" cy="64" r="43" stroke-width="13" opacity=".86"/>
+      <circle cx="64" cy="64" r="49.5" stroke-width="1.2"/>
+    </g>
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round" transform="rotate(-16 64 64)">
+      <use href="#letter" stroke="#071e72" stroke-width="15" opacity=".6" y="3"/>
+      <use href="#letter" stroke="#76bfff" stroke-width="14" y="1.2"/>
+      <use href="#letter" stroke="url(#pearl)" stroke-width="14"/>
+    </g>
   </g>
+  <use href="#tile" fill="none" stroke="url(#rim)" stroke-width="1.5"/>
 </svg>
