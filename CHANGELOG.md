@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0-beta.1 · Unreleased
+## 1.0.0-beta.1 · 16 December 2026
 
 - Standalone Echo layout with 13 mods, 18 themes and 32 scoped shortcuts.
 - Sidebar search with draggable All, Running, Needs You and Done filters, keyboard controls and counts across machines. Reviewed agents stay visible in Done until you leave the filter or they resume work.
