@@ -1,4 +1,3 @@
-<p align="center"><img src="docs/echo.svg" width="104" alt=""></p>
 <h1 align="center">Echo</h1>
 <p align="center">A Herdr layout for coding agents, terminals and Git on Apple Silicon Macs.</p>
 
