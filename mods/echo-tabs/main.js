@@ -420,6 +420,11 @@ export default class Tabs extends View {
           runTerminal("tab.new");
           continue;
         }
+        const closePane = /^request-close-pane(?::(.+))?$/.exec(cmd);
+        if (closePane) {
+          this.requestPaneClose(closePane[1] ?? focused()?.pane);
+          continue;
+        }
         if (cmd !== "request-close") continue;
         const s = spaces().find(s => s.active), tab = s?.tabs.find(t => t.active);
         if (tab) this.requestClose(s.id, tab.id, true);
@@ -445,6 +450,19 @@ export default class Tabs extends View {
       frame: "none", width: 484,
       props: tabId ? { role, spaceId, tabId } : { role, spaceId },
     });
+  }
+
+  requestPaneClose(pane) {
+    if (!pane) return;
+    const space = spaces().find(s => s.active);
+    const tab = space?.tabs.find(t => t.active);
+    if (!tab) return;
+    // Recheck the clicked pane after menu dismissal, including hidden siblings when zoomed.
+    const local = panes().filter(p => p.tab === tab.id);
+    if (!local.some(p => p.pane === pane)) return;
+    if (typeof tab.panes === "number" && tab.panes !== local.length) return;
+    if (local.length === 1) this.requestClose(space.id, tab.id);
+    else run("pane.close", { pane });
   }
 
   // Close a tab directly only when live data proves it is disposable: a

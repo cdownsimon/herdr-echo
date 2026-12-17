@@ -44,7 +44,7 @@ const NO_RESTORE_FOCUS = new Set([
   "echo-tabs.open-layouts",
   "echo-tabs.open-palette", "echo-tabs.open-search",
   "echo-tabs.rename-space", "echo-tabs.rename-tab",
-  "echo-tabs.request-close", "echo-tabs.request-find",
+  "echo-tabs.request-close", "echo-tabs.request-close-pane", "echo-tabs.request-find",
 ]);
 
 function blendHex(fg, bg) {

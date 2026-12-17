@@ -127,6 +127,7 @@ class Package(TestCase):
             self.assertEqual(len({p.read_bytes() for p in copies}), 1, pattern)
         keys = json.loads((root / "keys.json").read_bytes())
         self.assertEqual(list(keys), [install.SECTION])
-        self.assertEqual(len(keys[install.SECTION]), 32)
+        self.assertEqual(len(keys[install.SECTION]), 33)
+        self.assertEqual(keys[install.SECTION]["cmd-shift-w"], "echo-tabs.request-close-pane")
         for action in keys[install.SECTION].values():
             self.assertIn("mods/" + action.split(".")[0], names)

@@ -2,6 +2,8 @@
 
 The tab strip and close dialog belong to the `echo` layout. The prior Liquid Glass tab strip is its source. Working indicators use the shared native SVG spinner with `.spin(900)`. Reduce Motion keeps the same glyph still.
 
+The pane close button, context menu, command palette and Cmd+Shift+W route through `request-close-pane`. The tab strip verifies the pane ID and live split count before closing a single split or delegating the last pane to `requestClose`.
+
 The close glyph and the layout's Cmd+W share `requestClose`: a tab that is
 provably disposable — exactly one live non-terminal pane with a matching
 reported count — closes at once with a plain `tab.close` and no prompt.

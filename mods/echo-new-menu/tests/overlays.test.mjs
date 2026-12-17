@@ -1921,6 +1921,15 @@ test("command palette filters live commands, prefers the layout keycap, and pers
   assert.ok(!words(frame(next)).includes("Recent"));
 });
 
+test("close pane search exposes only the guarded layout action", async () => {
+  const env = await openPalette("commands", { commands: [{ name: "pane.close", args: [], about: "Close pane" }] });
+  applyFilter(env, "close pane");
+  assert.deepEqual(Array.from(env.view.rows().filter(row => row.kind === "action"), row => row.command),
+    ["echo-tabs.request-close-pane"]);
+  submitPicker(env);
+  assert.deepEqual(plain(env.runs), [["echo-tabs.request-close-pane", {}]]);
+});
+
 test("close tab search exposes only the guarded layout action", async () => {
   const env = await openPalette("commands", { commands: [{ name: "tab.close", args: [], about: "Close tab" }] });
   applyFilter(env, "close tab");

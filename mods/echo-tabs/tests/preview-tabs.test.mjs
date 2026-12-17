@@ -459,6 +459,35 @@ test("a preview flag flipped after render still asks — the check is live", asy
   assert.equal(env.overlays.at(-1)?.props?.role, "confirm-close");
 });
 
+test("closing a pane only bypasses confirmation for a proven split or disposable preview", async () => {
+  const tab = { id: "t1", active: true, panes: 1 };
+  const env = world({ tabs: [tab], panes: [{ pane: "p1", tab: "t1", terminal: "t" }] });
+  env.store.set("layout", "echo");
+  env.focused = { tab: "t1", pane: "p1" };
+  await view(env);
+  for (const command of ["request-close-pane", "request-close-pane:p1"]) {
+    await sendCommand(env, command);
+    assert.deepEqual({ ...env.overlays.pop().props }, { role: "confirm-close", spaceId: "s", tabId: "t1" });
+  }
+  env.panes.push({ pane: "p2", tab: "t1", zoomed: true });
+  await sendCommand(env, "request-close-pane:p2");
+  assert.equal(env.ran.length, 0, "a stale pane count cannot authorize a close");
+  tab.panes = 2;
+  await sendCommand(env, "request-close-pane:p2");
+  await sendCommand(env, "request-close-pane");
+  assert.deepEqual(env.ran.splice(0), [["pane.close", { pane: "p2" }], ["pane.close", { pane: "p1" }]]);
+  env.panes = [filePane];
+  tab.panes = 1;
+  env.store.set("better-files.viewers", { v: { space: "s", tab: "t1", preview: true } });
+  await sendCommand(env, "request-close-pane:p2");
+  assert.equal(env.overlays.length, 0, "a stale click cannot close the replacement pane");
+  await sendCommand(env, "request-close-pane");
+  assert.equal(env.overlays.pop().props.tabId, "t1", "last preview still protects the space");
+  env.spaces[0].tabs.push({ id: "other" });
+  await sendCommand(env, "request-close-pane");
+  assert.deepEqual(env.ran, [["tab.close", { id: "t1" }]]);
+});
+
 test("the request-close command drives the same disposable-tab check", async () => {
   const env = world({
     tabs: [fileTab, { id: "other", name: "Other" }], panes: [filePane],

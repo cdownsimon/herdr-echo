@@ -133,7 +133,7 @@ export const paneHeaderMethods = {
           .child(
             this.paneButton(t, `ph-z-${pane}`, p.zoomed ? "unzoom" : "zoom", "pane.zoom", { pane }),
           )
-          .child(this.paneButton(t, `ph-x-${pane}`, "close", "pane.close", { pane })),
+          .child(this.paneButton(t, `ph-x-${pane}`, "close", `echo-tabs.request-close-pane:${pane}`)),
       );
   },
 };

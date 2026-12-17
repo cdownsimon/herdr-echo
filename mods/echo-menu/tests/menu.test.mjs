@@ -417,7 +417,7 @@ test("reopened terminal menus share the glass card and dispatch the original pan
     ["Zoom", "pane.zoom", { pane: "p" }],
     ["Copy Terminal ID", "copy", "child"],
     ["Send Right-Clicks to Pane", "terminal.right_click", { terminal: "child", to: "program" }],
-    ["Close Pane", "pane.close", { pane: "p" }],
+    ["Close Pane", "echo-tabs.request-close-pane:p", {}],
   ];
   for (const [index, [label, command, args]] of actions.entries()) {
     const dark = index % 2 === 0;

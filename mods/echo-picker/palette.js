@@ -25,7 +25,7 @@ const curated = {
   ],
   Pane: [
     ["Split right", "pane.split", { direction: "right" }], ["Split down", "pane.split", { direction: "down" }],
-    ["Close pane", "pane.close"], ["Zoom pane", "pane.zoom"], ["Rename pane", "pane.rename"],
+    ["Close pane", tabs + "request-close-pane"], ["Zoom pane", "pane.zoom"], ["Rename pane", "pane.rename"],
     ...dirs.map(direction => ["Focus pane " + direction, "pane.go", { direction }]),
     ...dirs.map(direction => ["Swap pane " + direction, "pane.swap", { direction }]),
   ],
@@ -158,12 +158,13 @@ export function commandCatalog(definitions, extras) {
   for (const item of extras) {
     if (typeof item?.title !== "string" || !item.title.trim() || typeof item.command !== "string" || !item.command.trim()) continue;
     if (item.args != null && (typeof item.args !== "object" || Array.isArray(item.args))) continue;
-    if (item.command === "tab.close" || item.command === "space.close" || item.command === "tab.rename" || item.command === "space.rename") continue;
+    if (item.command === "pane.close" || item.command === "tab.close" || item.command === "space.close" || item.command === "tab.rename" || item.command === "space.rename") continue;
     const group = typeof item.group === "string" && item.group.trim() && item.group !== "Recent" ? item.group : "Mod";
     const row = action(group, item.title, item.command, item.args ?? {}, undefined, item.words);
     if (!rows.has(row.id)) rows.set(row.id, row);
   }
   const represented = new Set([...rows.values()].map(row => row.command));
+  represented.add("pane.close");
   represented.add("tab.close"); // The curated Close tab action owns the confirmation.
   represented.add("space.close"); // The curated Close space action owns the confirmation.
   represented.add("tab.rename"); // The curated Rename tab action opens the Liquid Glass rename dialog.
@@ -207,7 +208,7 @@ function bindingGroup(command, group) {
   if (command.startsWith("agent.") || group === "Agent" || command.startsWith(spaces) && command.includes("agent")) return "Agents";
   if (group === "Space" || command.startsWith("space.") || command.startsWith(spaces)) return "Spaces";
   if (group === "Tab" || command.startsWith("tab.")) return "Tabs";
-  if (command.startsWith("pane.")) return "Panes";
+  if (group === "Pane" || command.startsWith("pane.")) return "Panes";
   if (group === "Terminal" || command.startsWith("terminal") || command === "send") return "Terminal";
   return "App";
 }
@@ -215,6 +216,7 @@ function bindingGroup(command, group) {
 function resolveBinding(raw, byId, byMode, defs) {
   const text = typeof raw === "string" ? raw : raw?.command ?? "";
   if (text === tabs + "new-tab") return byId.get("tab.new");
+  if (text === "pane.close") return byId.get(tabs + "request-close-pane");
   if (text === "tab.close") return byId.get(tabs + "request-close");
   if (text === "space.close") return byId.get(tabs + "confirm-close-space");
   if (text === "tab.rename") return byId.get(tabs + "rename-tab");

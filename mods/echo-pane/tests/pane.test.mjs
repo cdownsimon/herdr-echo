@@ -330,6 +330,8 @@ test("echo-pane hardening: post-close render/handlers are no-ops, header hover e
   assert.equal(find(frame, "pane-status-p1-live").childrenList[0].icon, "mods/echo-pane/warning.svg");
 
   // Pressing a button suppresses its hint; leaving pane-head clears suppressed even if hoveredButton is null.
+  find(frame, "ph-x-p1").handlers.on_click({}, cx);
+  assert.deepEqual(env.commands.pop(), ["echo-tabs.request-close-pane:p1", undefined]);
   const splitBtn = find(frame, "ph-r-p1");
   splitBtn.handlers.on_mouse_down({}, cx);
   assert.equal(pane.hints.suppressed.has("ph-r-p1"), true);

@@ -126,6 +126,7 @@ function keyHint(name, args, bindings) {
     : b.action === name || b.action === `${name}:${value}`;
   const k = bindings.find(b => b.section === "layout:echo"
     && (match(b)
+      || name === "pane.close" && b.action === "echo-tabs.request-close-pane"
       || name === "tab.close" && b.action === "echo-tabs.request-close"
       || name === "tab.rename" && b.action === "echo-tabs.rename-tab"
       || name === "space.rename" && b.action === "echo-tabs.rename-space"))
@@ -237,6 +238,8 @@ export default class Menu extends View {
         : { role: "rename-tab", spaceId: target.space, tabId: target.id };
       openOverlay({ mod: "echo-tabs", kind: "dialog", width: 484,
         frame: "none", modal: true, props: prompt });
+    } else if (it[1] === "pane.close") {
+      herdr.run(`echo-tabs.request-close-pane:${it[2].pane}`);
     } else if (it[1] === "tab.close" || it[1] === "space.close") {
       const target = p.target ?? {};
       const prompt = it[1] === "space.close" ? { role: "confirm-close-space", spaceId: target.id }

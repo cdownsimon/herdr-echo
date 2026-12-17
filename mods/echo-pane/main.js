@@ -237,7 +237,7 @@ export default class Pane extends View {
       [`ph-r-${pane}`, "split-right", "pane.split", { direction: "right", pane }],
       [`ph-d-${pane}`, "split-down", "pane.split", { direction: "down", pane }],
       [`ph-z-${pane}`, p.zoomed ? "unzoom" : "zoom", "pane.zoom", { pane }],
-      [`ph-x-${pane}`, "close", "pane.close", { pane }],
+      [`ph-x-${pane}`, "close", `echo-tabs.request-close-pane:${pane}`],
     ];
     const actionRow = (shown, interactive = false) => {
       // The outgoing fade is absolute. Its invisible in-flow twin keeps the same natural width.
