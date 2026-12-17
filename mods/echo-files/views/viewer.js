@@ -3312,7 +3312,10 @@ export const viewerMethods = {
         ? (this.hunks ?? []).filter((hunk) => hunk.old.length).map(hunkKey)
         : [];
     const linkGated = !enabled();
-    const holding = this.freezingDisplay();
+    // Sidebar navigation publishes the destination before sync-viewers commits it.
+    // Keep the displayed file’s controls in place, with the same guards as a pending link.
+    const holding = this.freezingDisplay() || Boolean(file && nav && request?.file && !request.fromLink &&
+      !this.linkBlocked && !this.linkVerifyingKey && !sameNavigation(nav, request));
     const hideActions = linkGated && !holding;
     const uiNativeKind = hideActions ? null : nativeKind;
     const showBack = Boolean((request?.previous ?? request)?.back?.length || (holding && this.linkVerifySlow));

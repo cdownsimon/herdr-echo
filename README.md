@@ -33,7 +33,7 @@ Echo’s [agent instructions](AGENTS.md) cover the native build, shortcuts and c
 
 You need `herdr-app` and `hc` on your PATH, Git, Python 3 and Apple’s Command Line Tools. Run `xcode-select --install` if the tools are missing. The terminal uses Hack Nerd Font Mono when available.
 
-1. Review [what Echo can access](docs/guide.md#what-echo-can-access). The installer compiles Browser locally with Swift. Files builds its native preview helper on first use. Both use local ad hoc signatures. No Apple Developer account or administrator access is required to run the installer.
+1. Review [what Echo can access](docs/guide.md#what-echo-can-access). The installer compiles Browser and the Files preview helper locally with Swift so the first file can open without waiting for a build. Both use local ad hoc signatures. No Apple Developer account or administrator access is required to run the installer.
 2. Clone the repo and preview the changes.
 
    ```sh

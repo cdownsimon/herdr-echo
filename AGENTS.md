@@ -24,7 +24,7 @@ If `.echo-install.json` already exists in the app home, use the existing install
 ./install.sh && herdr-app status
 ```
 
-The installer builds and locally signs Browser, checks all 13 mods, backs up affected files, installs both layout files and 18 themes, merges 32 shortcuts and activates Echo. Files builds its preview helper on first use. Leave Herdr’s own files and other shortcut sections in place.
+The installer builds and locally signs Browser and the Files preview helper, checks all 13 mods, backs up affected files, installs both layout files and 18 themes, merges 32 shortcuts and activates Echo. Leave Herdr’s own files and other shortcut sections in place.
 
 - For an existing installation, verify it with `./install.sh --update --dry-run`. If the check succeeds and Echo is inactive, run `herdr-app do layout.switch --name echo`. Only [update or remove](README.md#update-or-remove) when requested.
 - If a name or shortcut conflicts, files have local edits, or a check fails, stop and report the exact path or error. Never delete or overwrite the conflict. Echo’s names are linked across mods, themes and shortcuts. See [recovery](docs/guide.md#recovery).

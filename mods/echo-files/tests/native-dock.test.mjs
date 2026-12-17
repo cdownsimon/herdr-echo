@@ -219,6 +219,20 @@ test("hashSources produces deterministic 16-hex digest sensitive to edits", asyn
   assert.notEqual(a, c);
 });
 
+test("a locally installed preview host skips source reads and compilation", async () => {
+  const bundle = "/tmp/herdr-test-home/mods/echo-files/HerdrPreviewHost.app";
+  const env = await loadNativeDock({
+    onExec: async (bin, args) => {
+      assert.equal(bin, "/bin/test");
+      assert.deepEqual(Array.from(args), ["-x", bundle + "/Contents/MacOS/HerdrPreviewHost"]);
+      return { code: 0 };
+    },
+  });
+  assert.equal(await new env.mod.NativePreviewHostController().ensureBuilt(), bundle);
+  assert.equal(env.execCalls.length, 1);
+  assert.equal(env.written.length, 0);
+});
+
 test("the stable preview bundle requires an executable and matching external source hash", async () => {
   const root = "/tmp/herdr-home with spaces/cache/echo-files";
   const bundle = `${root}/HerdrPreviewHost.app`;
@@ -241,7 +255,7 @@ test("the stable preview bundle requires an executable and matching external sou
         throw new Error("hash changed");
       }
     },
-    onExec: async bin => ({ code: bin === "/bin/test" && !executable ? 1 : 0 }),
+    onExec: async (bin, args) => ({ code: bin === "/bin/test" && (!executable || !args[1].startsWith(bundle)) ? 1 : 0 }),
   });
   const controller = new env.mod.NativePreviewHostController();
   const build = async () => {
@@ -250,7 +264,7 @@ test("the stable preview bundle requires an executable and matching external sou
   };
   const original = await build();
   assert.match(original, /^[0-9a-f]{16}$/);
-  assert.deepEqual(env.execCalls.find(c => c.bin === "/bin/test").args, ["-x", `${bundle}/Contents/MacOS/HerdrPreviewHost`]);
+  assert.deepEqual(env.execCalls.find(c => c.bin === "/bin/test" && c.args[1].startsWith(bundle)).args, ["-x", `${bundle}/Contents/MacOS/HerdrPreviewHost`]);
   env.files.set(hashFile, original + "\n");
   await build();
   assert.equal(env.written.length, 1, "cache hit");

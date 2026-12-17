@@ -759,6 +759,15 @@ export class NativePreviewHostController {
     try {
       const srcDir = `${appHome()}/mods/${MOD_NAME}/native/HerdrPreviewHost`;
       const modDir = `${appHome()}/mods/${MOD_NAME}`;
+      // Managed installs compile and sign this bundle before activating the layout.
+      // Standalone copies still build from source into the versioned cache below.
+      const installed = `${modDir}/HerdrPreviewHost.app`;
+      const ready = await exec("/bin/test", ["-x", `${installed}/Contents/MacOS/HerdrPreviewHost`], { timeout: 5000 }).catch(() => null);
+      if (this.closed) return null;
+      if (ready?.code === 0) {
+        setShared(DOCK_ERROR_KEY, null);
+        return installed;
+      }
       const parts = await Promise.all([
         ...HOST_SOURCE_FILES.map((name) => readTextFile(`${srcDir}/${name}`).catch(() => null)),
         readTextFile(`${modDir}/yaml-toml.js`).catch(() => ""),

@@ -43,6 +43,26 @@ def switch(name):
     raise RuntimeError(f"Cannot activate {name}. Herdr reported {result.get('errors')}")
 
 
+def close_notifications(home):
+    # An expanded popup can survive a layout switch. Never close an unrelated overlay.
+    for _ in range(10):
+        overlays = status().get("overlays", [])
+        if "echo-toast" not in overlays:
+            return
+        require(set(overlays) == {"echo-toast"}, "Close the open overlays before changing Echo")
+        state = json.loads((home / "shared.json").read_bytes())
+        stack = state.get("echo-toast.stack") or []
+        # Herdr clears the session key on switch but keeps the expanded popup and its ID.
+        session = state.get("echo-toast.session")
+        for entry in stack:
+            oid = entry.get("id")
+            owned = entry.get("session") == session if session else entry.get("expandedPanel")
+            if owned and isinstance(oid, str) and oid:
+                run("herdr-app", "do", "overlay.close", "--id", oid)
+        time.sleep(.1)
+    require("echo-toast" not in status().get("overlays", []), "Close Echo notifications and retry")
+
+
 def digest(path):
     result = hashlib.sha256()
     for p in [path, *sorted(path.rglob("*"))]:
@@ -90,6 +110,10 @@ def prepare(stage, names):
     browser = stage / "mods/echo-browser"
     run("sh", browser / "native/build.sh")
     run("codesign", "--verify", "--strict", browser / "Browser.app")
+    files = stage / "mods/echo-files"
+    preview = files / "HerdrPreviewHost.app"
+    run("sh", files / "native/HerdrPreviewHost/build.sh", preview)
+    run("codesign", "--verify", "--strict", preview)
     for mod in sorted((stage / "mods").iterdir()):
         print(run("herdr-app", "check", mod).strip())
 
@@ -171,6 +195,8 @@ def apply(home, args):
         try:
             if active == "echo":
                 switch(previous)
+            if old:
+                close_notifications(home)
             require(keys.read_bytes() == raw, "Shortcuts changed during build. Retry.")
             for name in [*targets, "keys.json", MANIFEST]:
                 source, target, saved = stage / name, home / name, backup / name

@@ -49,6 +49,30 @@ class Lifecycle(TestCase):
         self.assertFalse(self.active.exists())
         self.assertEqual(self.layout, "studio")
 
+    def test_only_close_echo_popups_before_replacing_files(self):
+        self.run_install()
+        with mock.patch.object(install, "close_notifications") as close:
+            self.run_install(update=True, dry_run=True)
+            close.assert_not_called()
+            self.run_install(update=True)
+            self.run_install(uninstall=True)
+            self.assertEqual(close.call_args_list, [mock.call(self.home)] * 2)
+
+    def test_expanded_popup_survives_session_reset(self):
+        stack = [{"id": "stale"}, {"session": "old", "id": "o11", "expandedPanel": True}]
+        (self.home / "shared.json").write_text(json.dumps({"echo-toast.stack": stack}))
+        with mock.patch.object(install, "run") as run, mock.patch.object(install, "status") as status:
+            status.side_effect = [{"overlays": ["echo-toast"]}, {"overlays": []}]
+            install.close_notifications(self.home)
+            run.assert_called_once_with("herdr-app", "do", "overlay.close", "--id", "o11")
+
+    def test_unrelated_overlay_is_preserved(self):
+        with mock.patch.object(install, "run") as run, mock.patch.object(install, "status") as status:
+            status.return_value = {"overlays": ["echo-toast", "settings"]}
+            with self.assertRaises(ValueError):
+                install.close_notifications(self.home)
+            run.assert_not_called()
+
     def test_failed_activation_rolls_back_every_target(self):
         self.run_install()
         files = [self.home / n for n in install.payload() + ["keys.json", install.MANIFEST]]

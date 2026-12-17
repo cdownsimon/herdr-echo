@@ -96,7 +96,7 @@ fi
 compile_target() {
   TARGET="$1"
   OUT_BIN="$2"
-  swiftc -O -target "$TARGET" \
+  swiftc -O -j 4 -target "$TARGET" \
     -framework AppKit -framework CoreGraphics -framework QuartzCore -framework Foundation \
     -framework PDFKit -framework AVKit -framework AVFoundation -framework QuickLookUI -framework WebKit \
     "$SRC_DIR/Host.swift" \

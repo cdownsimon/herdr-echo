@@ -52,7 +52,7 @@ Spotlight and Mentioned Files cards have 22 px corners with an 8 px inset and 14
 
 ## Built from
 
-On Apple Silicon macOS, `./install.sh --dry-run` previews the installation. `./install.sh` builds Browser, checks all 13 mods, installs both layout files and all 18 themes, merges the single section of [keys.json](keys.json) and activates Echo. Echo does not require changes to the global program list.
+On Apple Silicon macOS, `./install.sh --dry-run` previews the installation. `./install.sh` builds Browser and the Files preview helper, checks all 13 mods, installs both layout files and all 18 themes, merges the single section of [keys.json](keys.json) and activates Echo. Echo does not require changes to the global program list.
 
 The zero-height workers run Space navigation, the Browser controller and the Files and Git snapshot collectors. The visible blocks are `echo-chrome` (sidebar-top, toolbar, inspector-tabs), `echo-spaces`, `echo-tabs`, `echo-pane`, and the three inspector views. `echo-agents` provides Peek. `echo-menu`, `echo-new-menu`, `echo-picker` and `echo-toast` handle transient surfaces. `echo-icons` supplies file and control artwork. Mods read `spaces()`, `panes()` and `settings()`, coordinate through `shared()` and `setShared()`, and call `run()` for actions such as `pane.focus` and `tab.select`. Files and Git invoke local tools with `exec()`. See [the module guide](docs/guide.md) for external programs and limits.
 

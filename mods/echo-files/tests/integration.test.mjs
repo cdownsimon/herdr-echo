@@ -5211,6 +5211,35 @@ test("Select exact-fit 300 px menu skips scrollbar gutter and viewer Back button
   assert.equal(vv.backFocus, null);
 });
 
+test("sidebar preview handoff keeps the previous toolbar visible and inert until sync", async () => {
+  const file = name => ({ path: "/repo/" + name, root: "/repo", on: null });
+  const h = await world({ file: file("a.py"), sharedInit: { layout: "echo", "echo-files.native-preview": true } });
+  const { view, cx } = h;
+  const draw = () => view.viewerActions();
+  const label = strings(findById(draw(), "viewer-open-in").styles.trigger[0]);
+  view.setViewer("v", { file: file("b.py") });
+  assert.equal(view.actionsEnabled(), false);
+  const pending = draw();
+  assert.equal(strings(findById(pending, "viewer-open-in-trigger")), label);
+  assert.equal(findById(pending, "viewer-open-in"), null);
+  const sent = [];
+  view.sendNativeCommand = name => sent.push(name);
+  for (const id of ["viewer-native-code-wrap", "viewer-native-code-copy"]) {
+    const button = findById(pending, id);
+    assert.ok(button, id);
+    click(button, cx);
+  }
+  assert.deepEqual(sent, []);
+  findById(pending, "viewer-find-popup-v").handlers.on_open_change(true, cx);
+  assert.equal(view.find, null);
+  view.syncViewer(cx);
+  assert.ok(findById(draw(), "viewer-open-in"));
+  click(findById(draw(), "viewer-native-code-copy"), cx);
+  assert.deepEqual(sent, ["code.copySelected"]);
+  assert.equal(view.file.path, "/repo/b.py");
+  await view.close();
+});
+
 test("native Databricks toolbar stays mounted between Python notebooks until plain Python is ready", async () => {
   const python = name => ({ path: `/repo/${name}.py`, root: "/repo", on: null });
   const h = await world({
