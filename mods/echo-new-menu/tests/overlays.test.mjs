@@ -347,7 +347,7 @@ test("toast hands the host notification to a bottom-right frameless window witho
   const host = await open("toast", { [toastStack]: [{ id: "expired", slot: 0, height: 60, expiresAt: before }] }, fixtures);
   assert.deepEqual(plain(host.overlays), [{
     mod: "echo-toast", kind: "window", frame: "none", width: 368, height: 88,
-    at: { x: 828, y: 708 },
+    at: { x: 1242, y: 1062 },
     props: { custom: true, parentViewport: { width: 1800, height: 1200 }, toastSession: host.store.get("echo-toast.session"), title: "Ready", level: "info", timeout: 4500, action: { name: "tab.new" } },
   }]);
   assert.deepEqual(host.closed, ["host"]);
@@ -409,7 +409,7 @@ test("wrapped banners keep measured intervals at zoom through collapse and expan
   measureCard(banner, 244);
   banner.view.close();
   assert.deepEqual(stack().map(e => [e.bottom, e.height, Boolean(e.stackPanel)]), [[0, 192, true]]);
-  assert.deepEqual(plain(overlays[1].at), { x: 628, y: 576 });
+  assert.deepEqual(plain(overlays[1].at), { x: 1256, y: 1152 });
   const custom = await mount(1);
   const bannerOrder = plain(store.get(toastQueue)).stacked.find(item => item.props.title === "Report").order;
   find(custom.view.render(), `notification-card-${bannerOrder}`).handlers.on_size_change({ height: 220 }, custom.cx);

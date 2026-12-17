@@ -49,8 +49,64 @@ const down = (toast, x) => card(toast).handlers.on_mouse_down(pointer(x), toast.
 const move = (toast, x, pressed) => toast.render().handlers.on_window_mouse_move(pointer(x, pressed), toast.cx);
 const up = (toast, x) => toast.render().handlers.on_window_mouse_up(pointer(x), toast.cx);
 const ids = env => Array.from(env.store.get(STACK) ?? [], entry => entry.id);
+// Exclude only the position check owned by each mounted window. Leaked timers still count.
+function timeouts(env) {
+  const positions = new Set([...env.mountedByOverlay.values()].map(m => m.view.positionTimer));
+  return env.activeTimers().filter(timer => !positions.has(timer));
+}
 const hover = (toast, over) => card(toast).handlers.on_hover(over, toast.cx);
 const badge = toast => strings(find(toast.render(), "notification-pile-badge")).trim();
+
+function assertAnchored(env) {
+  const { at, width, height } = env.overlays.at(-1);
+  const z = env.settings.zoom;
+  // Herdr scales dimensions but takes the origin in window pixels. Allow one rounded layout unit.
+  assert.ok(Math.abs(env.viewport.width - at.x - (width + 4) * z) < 0.01, "right edge stays inset");
+  assert.ok(Math.abs(env.viewport.height - at.y - (height + 4) * z) < z + 0.01, "bottom edge stays inset");
+  assert.equal(env.activeOverlays.size, 1);
+}
+
+test("notifications anchor to the window at fractional zoom, including piles and expanded panels", async () => {
+  for (const zoom of [0.9, 1.1]) {
+    const w = windows({ viewport: { width: 1918, height: 1053 }, settings: { zoom } });
+    for (let i = 1; i <= 5; i++) {
+      await w.post({ title: String(i), timeout: 0 });
+      await w.live();
+      assertAnchored(w.env);
+    }
+    click((await w.live())[0], "notification-pile-badge");
+    await w.live();
+    assertAnchored(w.env);
+  }
+});
+
+test("open notifications follow resize and zoom without duplicating cards or resetting deadlines", async () => {
+  const w = windows({ viewport: { width: 1280, height: 821 } }), { env } = w;
+  await w.post({ title: "First", timeout: 4000 });
+  const [initial] = await w.live();
+  const deadline = env.store.get(STACK)[0].deadline;
+  assert.ok(deadline > env.now);
+  await env.advanceTimers(1000);
+  Object.assign(env.viewport, { width: 1067, height: 778 });
+  initial.view.positionTimer.fire();
+  const [resized] = await w.live();
+  assertAnchored(env);
+  assert.equal(env.store.get(STACK)[0].deadline, deadline);
+  assert.equal(resized.props.title, "First");
+  await w.post({ title: "Second", timeout: 0 });
+  const [pair] = await w.live();
+  env.settings.zoom = 1.1;
+  pair.view.positionTimer.fire();
+  const [zoomed] = await w.live();
+  assertAnchored(env);
+  assert.deepEqual(plain(env.store.get(QUEUE).stacked.map(item => item.props.title)), ["First", "Second"]);
+  const count = env.overlays.length;
+  await env.advanceTimers(500);
+  assert.equal(env.activeTimers().filter(t => t.interval).length, 1);
+  assert.equal(env.overlays.length, count, "settled geometry must not reopen the window");
+  zoomed.close();
+  assert.deepEqual(env.activeTimers(), []);
+});
 
 test("error badges use white on crimson while standalone error glyphs retain the brighter red", async () => {
   for (const [themeName, fill, ink] of [
@@ -93,7 +149,7 @@ test("swipe resists left movement, pauses the timer, and springs back without fi
   const { env, post, mount } = windows({ settings: { zoom: 2 } });
   await post({ title: "Ready", timeout: 4000, action: { name: "tab.select", args: { id: "tab-1" } } });
   const toast = await mount(0);
-  const originalTimer = env.activeTimers()[0];
+  const originalTimer = timeouts(env)[0];
   down(toast, 240);
   move(toast, 230);
   assert.equal(surface(toast).styles.left[0], 0);
@@ -101,17 +157,17 @@ test("swipe resists left movement, pauses the timer, and springs back without fi
   move(toast, 40);
   assert.ok(Math.abs(surface(toast).styles.left[0] - (-18 * (1 - 1 / (1 + 55 / 18)))) < 0.0001);
   assert.equal(originalTimer.cancelled, true);
-  assert.deepEqual(env.activeTimers(), []);
+  assert.deepEqual(timeouts(env), []);
   card(toast).handlers.on_hover(true, toast.cx);
   card(toast).handlers.on_hover(false, toast.cx);
-  assert.deepEqual(env.activeTimers(), [], "leaving the card during a drag keeps the timer paused");
+  assert.deepEqual(timeouts(env), [], "leaving the card during a drag keeps the timer paused");
   move(toast, 416);
   assert.equal(surface(toast).styles.left[0], 88);
   assert.ok(surface(toast).styles.opacity[0] < 1);
   up(toast, 416);
   assert.equal(surface(toast).styles.left[0], 0);
   assert.deepEqual(plain(surface(toast).springs.left), { response: 200, damping: 0.82 });
-  assert.equal(env.activeTimers().length, 1);
+  assert.equal(timeouts(env).length, 1);
   click(toast, "notification-card");
   assert.deepEqual(env.ran, []);
   assert.equal(toast.view.motion.exiting, undefined);
@@ -162,7 +218,7 @@ test("a fast swipe dismisses from the release position even before the first dra
     assert.equal(toast.view.swipedOut, true);
     assert.equal(toast.render().handlers.on_window_mouse_move, undefined);
     idle.handlers.on_window_mouse_up(pointer(600, null), toast.cx);
-    assert.equal(env.activeTimers().length, 1);
+    assert.equal(timeouts(env).length, 1);
     await env.advanceTimers(160);
     assert.equal(toast.isClosed, true);
   }
@@ -175,12 +231,12 @@ test("an unpressed move after a missed mouse-up cancels the swipe and restores t
   down(toast, 60);
   move(toast, 210);
   assert.equal(surface(toast).styles.left[0], 100);
-  assert.deepEqual(env.activeTimers(), []);
+  assert.deepEqual(timeouts(env), []);
 
   move(toast, 212, null);
   assert.equal(toast.view.swipe, null);
   assert.equal(surface(toast).styles.left[0], 0);
-  assert.equal(env.activeTimers().length, 1);
+  assert.equal(timeouts(env).length, 1);
   assert.equal(toast.render().handlers.on_window_mouse_move, undefined);
   up(toast, 212);
   assert.deepEqual(ids(env), [toast.props.overlay]);
@@ -198,7 +254,7 @@ test("an unpressed move after a missed mouse-up cancels the swipe and restores t
     pressed_button: null,
   }, toast.cx);
   assert.equal(toast.view.hovered, false);
-  assert.equal(env.activeTimers().length, 1, "outside unpressed cancellation must rearm auto-dismiss");
+  assert.equal(timeouts(env).length, 1, "outside unpressed cancellation must rearm auto-dismiss");
 });
 
 test("Reduce Motion closes a right swipe without an animation delay", async () => {
@@ -209,7 +265,7 @@ test("Reduce Motion closes a right swipe without an animation delay", async () =
   move(toast, 150);
   up(toast, 150);
   assert.equal(toast.isClosed, true);
-  assert.deepEqual(env.activeTimers(), []);
+  assert.deepEqual(timeouts(env), []);
 });
 
 test("four cards stay flush in one unified window and five collapse with centered depth edges", async () => {
@@ -289,7 +345,7 @@ test("four cards stay flush in one unified window and five collapse with centere
   hover(again, true);
   hover(again, false);
   assert.equal(badge(again), "+4");
-  assert.equal(env.activeTimers().length, 1);
+  assert.equal(timeouts(env).length, 1);
 });
 
 test("parked timers keep their remaining time over multiple collapse and expand cycles", async () => {
@@ -305,11 +361,11 @@ test("parked timers keep their remaining time over multiple collapse and expand 
   await post({ title: "Persistent", timeout: 0 });
   for (const remaining of [1900, 300]) {
     const [pile] = await w.live();
-    assert.deepEqual(env.activeTimers(), []);
+    assert.deepEqual(timeouts(env), []);
     await env.advanceTimers(60_000);
     click(pile, "notification-pile-badge");
     const [panel] = await w.live();
-    assert.deepEqual(env.activeTimers().map(t => t.ms), [remaining, remaining]);
+    assert.deepEqual(timeouts(env).map(t => t.ms), [remaining, remaining]);
     if (remaining === 1900) {
       await env.advanceTimers(1600);
       click(panel, "notification-show-less");
@@ -322,7 +378,7 @@ test("parked timers keep their remaining time over multiple collapse and expand 
   assert.deepEqual(plain(env.store.get(QUEUE)).stacked.map(item => item.props.title),
     ["Keep-1", "Keep-2", "Persistent"]);
   assert.equal(env.store.get(EXPANDED), null);
-  assert.deepEqual(env.activeTimers(), []);
+  assert.deepEqual(timeouts(env), []);
 });
 
 test("swiping or dismissing the front card promotes the next newest, then restores a flush 4-card stack", async () => {
@@ -349,7 +405,7 @@ test("swiping or dismissing the front card promotes the next newest, then restor
   ]), [["One", 0], ["Two", 0], ["Three", 0], ["Four", 0]]);
   assert.equal(badge(stackWin), "");
   assert.ok(!env.store.get(EXPANDED));
-  assert.deepEqual(env.activeTimers(), []);
+  assert.deepEqual(timeouts(env), []);
 });
 
 test("Clear animates out the expanded panel including queued, measuring, and swiping cards and cancels timers", async () => {
@@ -526,7 +582,7 @@ test("Option A clears toolbar and inspector headers, caps height to 58%, pins bo
   const nativeWrap = find(hoveredTree, "notification-scroll-native-scrollbar");
   assert.ok(nativeWrap && find(nativeWrap, "notification-scroll-list")?.barId === "notification-scroll-list",
     "native Scrollbar pairs with scrolling list id notification-scroll-list (no drives-nothing warning)");
-  assert.deepEqual(env.activeTimers(), [], "hovering expanded scroll viewport pauses card timers");
+  assert.deepEqual(timeouts(env), [], "hovering expanded scroll viewport pauses card timers");
 
   // Dismissing a card inside the expanded stack runs smooth 2-phase fade -> height collapse without reopening window.
   const openedBefore = env.overlays.length;
@@ -548,7 +604,7 @@ test("Option A clears toolbar and inspector headers, caps height to 58%, pins bo
   assert.equal(env.overlays.length, openedBefore);
   assert.equal(find(panel.render(), "notification-scroll-list").childrenList.length, 10);
   find(panel.render(), "notification-scroll-viewport").handlers.on_hover(false, panel.cx);
-  assert.equal(env.activeTimers().length, 10);
+  assert.equal(timeouts(env).length, 10);
   // External close of the popup (clicking outside or pressing Escape) collapses like Show less.
   env.closeOverlay(panel.props.overlay);
   assert.equal(panel.scrollHandles[0].released, true);
@@ -591,17 +647,17 @@ test("done (green) toasts persist for background targets until visited/closed, a
   await post({ title: "Codex finished", level: "info", timeout: 5000, action: { name: "pane.focus", args: { pane: "p-2" } } });
   await post({ title: "Build succeeded", level: "success", action: { name: "pane.focus", args: { pane: "p-1" } } });
   await w.live();
-  assert.deepEqual(env.activeTimers().map(t => t.ms), [4900, 5900, 5900],
+  assert.deepEqual(timeouts(env).map(t => t.ms), [4900, 5900, 5900],
     "warning, error, and same-pane green done toast schedule auto-dismiss; background green done toast persists");
   await env.advanceTimers(5220); // Codex needs you (4900 ms) + 100 ms fade + 220 ms reflow -> trims to 3-card stack
   await w.live();
-  assert.deepEqual(env.activeTimers().map(t => t.ms), [680, 680],
+  assert.deepEqual(timeouts(env).map(t => t.ms), [680, 680],
     "remaining times for surviving error and same-pane green toasts carry cleanly across trim");
   await env.advanceTimers(60_000);
   const [surviving] = await w.live();
   assert.equal(surviving.props.title, "Codex finished",
     "same-pane green toast auto-dismisses like warning/error while background green toast persists");
-  assert.deepEqual(env.activeTimers(), []);
+  assert.deepEqual(timeouts(env), []);
   // Visiting tab-2 / pane p-2 automatically dismisses Codex finished smoothly.
   env.focused = { space: "sp-1", tab: "tab-2", pane: "p-2", terminal: "t-2" };
   await surviving.pumpLayout();
@@ -612,7 +668,7 @@ test("done (green) toasts persist for background targets until visited/closed, a
   env.focused = { space: "sp-1", tab: "tab-1", pane: "p-1", terminal: "t-1" };
   await post({ title: "Pinned done", level: "success", timeout: 0, action: { name: "pane.focus", args: { pane: "p-1" } } });
   const [pinned] = await w.live();
-  assert.deepEqual(env.activeTimers(), []);
+  assert.deepEqual(timeouts(env), []);
   await env.advanceTimers(60_000);
   assert.equal(pinned.isClosed, false);
   click(pinned, "notification-dismiss");

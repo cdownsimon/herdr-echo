@@ -340,7 +340,9 @@ function layoutToasts(session, vp, items, expanded = isExpanded(session), settle
   const zoom = safeZoom();
   const logicalHeight = vp.height / zoom;
   const ceiling = Math.floor(logicalHeight - EDGE_MARGIN - SHADOW_PAD);
-  const x = Math.max(0, vp.width / zoom - TOAST_WIDTH - EDGE_MARGIN - SHADOW_PAD);
+  // Herdr scales overlay dimensions, but expects the origin in window pixels.
+  const x = Math.max(0, vp.width - (TOAST_WIDTH + EDGE_MARGIN + SHADOW_PAD) * zoom);
+  const position = height => ({ x, y: (ceiling - height) * zoom });
   const peek = collapsed ? Math.min(PILE_PEEK, Math.max(0, ceiling - CAPSULE_HEIGHT)) : 0;
   const rawStack = shared(STACK_KEY) ?? null;
   const prevStack = stackFor(session, rawStack);
@@ -394,14 +396,14 @@ function layoutToasts(session, vp, items, expanded = isExpanded(session), settle
     const heightCap = logicalHeight >= EXPANDED_CAP_MIN_VIEWPORT ? Math.floor(logicalHeight * EXPANDED_MAX_SHARE) : clearCap;
     const maxHeight = Math.max(Math.min(minPanel, clearCap), Math.min(clearCap, heightCap));
     const keepPanel = Boolean(existingPanel && !existingPanel.exiting && existingPanel.at.x === x
-      && existingPanel.height <= maxHeight && existingPanel.at.y === ceiling - existingPanel.height);
+      && existingPanel.height <= maxHeight && existingPanel.at.y === position(existingPanel.height).y);
     const desiredHeight = Math.min(expandedContentHeight(listItems), maxHeight);
     const panelHeight = Math.max(Math.min(minPanel, maxHeight), desiredHeight);
     if (keepPanel) {
       stack.push(existingPanel);
     } else {
       if (existingPanel) retire.add(existingPanel.id);
-      const at = { x, y: ceiling - panelHeight };
+      const at = position(panelHeight);
       const retireIds = collectRetire(retire);
       const id = openExpandedPanel(session, vp, at, panelHeight, retireIds);
       const nextEntry = { session, id, expandedPanel: true, bottom: 0, height: panelHeight, peek: 0, at };
@@ -443,7 +445,7 @@ function layoutToasts(session, vp, items, expanded = isExpanded(session), settle
       }
       if (item === newest && fits.has(item)) {
         const height = Math.min(item.naturalHeight + peek, ceiling);
-        const at = { x, y: ceiling - height };
+        const at = position(height);
         if (item.id && item.bottom === 0 && item.height === height
             && item.peek === peek && item.at.x === x && item.at.y === at.y) {
           stack.push(item.pileBadge ? item : { ...item, pileBadge: true });
@@ -500,7 +502,7 @@ function layoutToasts(session, vp, items, expanded = isExpanded(session), settle
       // Browser counts up from the bottom: oldest first, logical heights excluding the 10 pt STACK_GAP.
       const cardHeights = visible.map(item => Math.min(item.naturalHeight, ceiling));
       const stackHeight = uncollapsedStackHeight(visible);
-      const at = { x, y: ceiling - stackHeight };
+      const at = position(stackHeight);
       const hasExitingInStack = Boolean(existingStack && stackedItems(session).some(item => item.exiting));
       const keepStack = Boolean(existingStack && !existingStack.exiting && !hasExitingInStack
         && existingStack.at.x === x && existingStack.at.y === at.y && existingStack.height === stackHeight);
@@ -527,7 +529,7 @@ function layoutToasts(session, vp, items, expanded = isExpanded(session), settle
         if (!other.measuring && other !== item && other.id) retire.add(other.id);
       }
       const height = Math.min(item.naturalHeight, ceiling);
-      const at = { x, y: ceiling - height };
+      const at = position(height);
       if (item.id && item.bottom === 0 && item.peek === 0 && item.height === height
           && item.at.x === x && item.at.y === at.y) {
         stack.push(item.pileBadge ? { ...item, pileBadge: false } : item);
@@ -794,6 +796,20 @@ export default class Notification extends View {
       if (this.clearRequested() || !stackFor(this.session).length) this.finishHandoff();
       closeOverlay(this.overlay);
       return;
+    }
+    // A fixed-size overlay receives no size event when the parent window resizes.
+    if (this.managed && !checking()) {
+      let zoom = safeZoom();
+      this.positionTimer = cx.timer.every?.(120, () => {
+        if (this.closed || this.motion.exiting || this.collapsing || this.swipe || this.cardSwipe) return;
+        const vp = window.viewport_size(), nextZoom = safeZoom();
+        if (!(vp.width > 0 && vp.height > 0) || (vp.width === this.parentViewport.width
+            && vp.height === this.parentViewport.height && zoom === nextZoom)) return;
+        if (this.clearRequested() || !this.entry()) return;
+        this.parentViewport = vp;
+        zoom = nextZoom;
+        layoutToasts(this.session, vp, allToasts(this.session));
+      });
     }
     this.motion = new OverlayMotion();
     if (checking() || p.settled || this.stackPanel) this.motion.visible = true;
@@ -1184,6 +1200,7 @@ export default class Notification extends View {
   close() {
     if (this.closed) return;
     this.closed = true;
+    this.positionTimer?.cancel();
     this.lastWheelAt = 0;
     this.dismissHovered = false;
     if (this.relayed) return;

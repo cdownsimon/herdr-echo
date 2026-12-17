@@ -10,6 +10,11 @@ const click = (toast, id) => find(toast.render(), id).handlers.on_click({}, toas
 const hover = (toast, over) => find(toast.render(), "notification-scroll-viewport").handlers.on_hover(over, toast.cx);
 const card = (toast, order = 1) => find(toast.render(), `notification-card-${order}`).handlers;
 const success = args => ({ level: "success", action: { name: "agent.focus", args } });
+// Exclude only the position check owned by each mounted window. Leaked timers still count.
+function timeouts(env) {
+  const positions = new Set([...env.mountedByOverlay.values()].map(m => m.view.positionTimer));
+  return env.activeTimers().filter(timer => !positions.has(timer));
+}
 const repeated = (n, props = { timeout: 0 }) => Array(n).fill(props);
 
 async function stack(cards, options = {}, expand = cards.length >= 5) {
@@ -83,9 +88,9 @@ for (const [mode, n] of [["stackPanel", 3], ["expandedStack", 7]]) {
     const move = toast.render().handlers.on_window_mouse_move;
     fire(toast, move, point(NaN), 0);
     fire(toast, move, point(5.99), 0);
-    assert.equal(env.activeTimers().length, n);
+    assert.equal(timeouts(env).length, n);
     fire(toast, move, point(6), 1);
-    assert.equal(env.activeTimers().length, 0);
+    assert.equal(timeouts(env).length, 0);
     fire(toast, move, point(6.49), 0);
     assert.equal(toast.view.cardSwipe.dx, 6);
     fire(toast, move, point(6.5), 1);
@@ -93,7 +98,7 @@ for (const [mode, n] of [["stackPanel", 3], ["expandedStack", 7]]) {
     fire(toast, up, point(1), 1);
     idle(toast);
     assert.equal(toast.view.suppressCardClick, 1);
-    assert.equal(env.activeTimers().length, n);
+    assert.equal(timeouts(env).length, n);
 
     fire(toast, down, point(0), 1);
     fire(toast, move, point(-6), 1);
@@ -108,7 +113,7 @@ for (const [mode, n] of [["stackPanel", 3], ["expandedStack", 7]]) {
     assert.equal(toast.view.hoveredCard, null);
     assert.equal(toast.view.dismissHoveredCard, null);
     assert.equal(toast.view.suppressCardClick, 1);
-    assert.equal(env.activeTimers().length, n);
+    assert.equal(timeouts(env).length, n);
     fire(toast, up, point(120), 0);
     fire(toast, down, point(0), 1);
     fire(toast, move, point(120, "right"), 1);
@@ -466,7 +471,7 @@ test("persistent cards keep timer records but never publish hover or Show less b
   hover(toast, true);
   hover(toast, false);
   assert.equal(toast.view.cardTimers.size, 8);
-  assert.deepEqual(env.activeTimers(), []);
+  assert.deepEqual(timeouts(env), []);
   click(toast, "notification-show-less");
   assert.deepEqual(writes, []);
   await env.advanceTimers(180);
@@ -482,12 +487,12 @@ test("mixed timers pause once, apply the resume floor and preserve exact remaini
   const persistent = items().slice(2);
   await env.advanceTimers(300);
   hover(toast, true);
-  assert.deepEqual(env.activeTimers(), []);
+  assert.deepEqual(timeouts(env), []);
   assert.deepEqual(items().slice(0, 2).map(i => [i.paused, i.deadline, i.remainingMs]), [[true, null, 2600], [true, null, 800]]);
   assert.deepEqual(items().slice(2), persistent);
   await env.advanceTimers(1200);
   hover(toast, false);
-  assert.deepEqual(env.activeTimers().map(t => t.ms), [2600, 800]);
+  assert.deepEqual(timeouts(env).map(t => t.ms), [2600, 800]);
   assert.deepEqual(items().slice(0, 2).map(i => [i.paused, i.deadline - env.now]), [[false, 2600], [false, 800]]);
   await env.advanceTimers(100);
   click(toast, "notification-show-less");
@@ -496,7 +501,7 @@ test("mixed timers pause once, apply the resume floor and preserve exact remaini
   assert.deepEqual(items().slice(0, 2).map(i => [i.deadline, i.remainingMs]), [[null, 2500], [null, 700]]);
   await env.advanceTimers(180);
   assert.deepEqual(plain(env.store.get(QUEUE).parked).slice(0, 2).map(i => i.remainingMs), [2500, 700]);
-  assert.deepEqual(env.activeTimers(), []);
+  assert.deepEqual(timeouts(env), []);
 });
 
 test("a persistent entry with a stale pause or deadline is repaired exactly once", async () => {
@@ -508,7 +513,7 @@ test("a persistent entry with a stale pause or deadline is repaired exactly once
   assert.deepEqual(writes, [QUEUE]);
   assert.equal(env.store.get(QUEUE).stacked[0].paused, false);
   assert.equal(env.store.get(QUEUE).stacked[1].deadline, null);
-  assert.deepEqual(env.activeTimers(), []);
+  assert.deepEqual(timeouts(env), []);
   hover(toast, true);
   hover(toast, false);
   assert.deepEqual(writes, [QUEUE]);
@@ -526,7 +531,7 @@ async function visitThree(cards, reduced = false) {
   const orders = cards.flatMap((item, i) => item === target ? [i + 1] : []);
   assert.deepEqual(plain(toast.view.currentItems()).filter(i => i.exiting).map(i => i.order), orders);
   assert.deepEqual([...toast.view.exitingCards.keys()], orders);
-  assert.deepEqual(env.activeTimers().map(t => t.ms), [100, 100, 100]);
+  assert.deepEqual(timeouts(env).map(t => t.ms), [100, 100, 100]);
   return result;
 }
 
@@ -544,7 +549,7 @@ test("three visits share one update, then the newest card leaves while its stack
   assert.ok(!toast.isClosed);
   assert.deepEqual(plain(env.store.get(STACK)).map(i => i.order), [2]);
   assert.equal(env.store.get(QUEUE), null);
-  assert.deepEqual(env.activeTimers(), []);
+  assert.deepEqual(timeouts(env), []);
   await latest();
   assert.ok(toast.isClosed);
 });
@@ -559,7 +564,7 @@ test("no survivors or Reduce Motion skip reflow after the batch fade", async () 
     }
     assert.ok(toast.isClosed);
     assert.equal(env.activeOverlays.size, reduced ? 1 : 0);
-    assert.deepEqual(env.activeTimers(), []);
+    assert.deepEqual(timeouts(env), []);
   }
 });
 
@@ -572,7 +577,7 @@ test("expanded visits collapse even the newest slot and compact without reopenin
   assert.deepEqual(plain(toast.view.currentItems()).map(i => i.order), [1, 2, 3, 4, 5]);
   assert.ok(!toast.isClosed);
   assert.ok(!writes.includes(STACK));
-  assert.deepEqual(env.activeTimers(), []);
+  assert.deepEqual(timeouts(env), []);
 });
 
 test("Clear mid-press detaches the move listener on the first exit frame", async () => {
@@ -588,7 +593,7 @@ test("Clear mid-press detaches the move listener on the first exit frame", async
   assert.deepEqual(env.ran, []);
   await env.advanceTimers(100);
   assert.ok(toast.isClosed);
-  assert.deepEqual(env.activeTimers(), []);
+  assert.deepEqual(timeouts(env), []);
 });
 
 test("Show less before a queued visit starts prevents a late batch from touching the collapsing panel", async () => {
@@ -602,7 +607,7 @@ test("Show less before a queued visit starts prevents a late batch from touching
   assert.equal(toast.cx.notifies, before);
   assert.deepEqual(writes, []);
   assert.equal(toast.view.exitingCards.size, 0);
-  assert.deepEqual(env.activeTimers().map(t => t.ms), [180]);
+  assert.deepEqual(timeouts(env).map(t => t.ms), [180]);
   await env.advanceTimers(180);
   assert.ok(toast.isClosed);
   assert.equal(env.store.get(QUEUE).parked.length, 7);
@@ -613,7 +618,7 @@ test("close, Clear and Show less cancel outstanding visit timers", async () => {
   for (const action of ["close", "notification-clear-all", "notification-show-less"]) {
     const { env, toast, writes } = await visitThree([...repeated(5), ...repeated(3, target)]);
     if (action !== "close") await env.advanceTimers(100);
-    const timers = env.activeTimers();
+    const timers = timeouts(env);
     if (action === "close") env.closeOverlay(toast.props.overlay);
     else click(toast, action);
     assert.ok(timers.every(t => t.cancelled), action);
@@ -630,14 +635,14 @@ test("short timeouts and reduced-motion swipes finish immediately, with no defer
   const { env, toast, latest } = await stack([{ timeout: 60 }, ...repeated(5)], { ...zoom, sharedInit: { [SYSTEM]: { reduceMotion: true } } });
   await env.advanceTimers(60);
   assert.equal(find(toast.render(), "notification-card-1"), null);
-  assert.deepEqual(env.activeTimers(), []);
+  assert.deepEqual(timeouts(env), []);
   const up = idle(toast);
   card(toast, 2).on_mouse_down(point(0), toast.cx);
   up(point(90), toast.cx);
   assert.ok(!toast.isClosed);
   await latest();
   assert.ok(toast.isClosed);
-  assert.deepEqual(env.activeTimers(), []);
+  assert.deepEqual(timeouts(env), []);
 });
 
 const sharedTab = {
@@ -674,7 +679,7 @@ for (const [mode, n] of [["stackPanel", 3], ["expandedStack", 8]]) {
       idle(toast);
       assert.deepEqual(writes, [QUEUE]);
       assert.equal(toast.cx.notifies - before, 1);
-      assert.deepEqual(env.activeTimers().map(t => t.ms), [100, 100]);
+      assert.deepEqual(timeouts(env).map(t => t.ms), [100, 100]);
     });
   }
 }
@@ -690,7 +695,7 @@ async function interruptHoveredCard(drag) {
   env.focused = { pane: "one", terminal: "neighbor", tab: "shared" };
   await toast.pumpLayout();
   assert.deepEqual([...toast.view.exitingCards.keys()], [7, 8]);
-  assert.deepEqual(env.activeTimers().map(t => t.ms), [100, 100]);
+  assert.deepEqual(timeouts(env).map(t => t.ms), [100, 100]);
   assert.ok(find(toast.render(), "notification-scroll-pill-scrollbar"));
   idle(toast);
   fire(toast, move, outside(100), 0);
@@ -721,15 +726,15 @@ for (const drag of [false, true]) {
       await env.advanceTimers(350);
       assert.equal(toast.view.currentItems().length, 6);
       if (inside) {
-        assert.deepEqual(env.activeTimers(), []);
+        assert.deepEqual(timeouts(env), []);
         await env.advanceTimers(4000);
         assert.equal(toast.view.currentItems().length, 6);
         hover(toast, false);
       }
-      assert.deepEqual(env.activeTimers().map(t => t.ms), repeated(6, 2600));
+      assert.deepEqual(timeouts(env).map(t => t.ms), repeated(6, 2600));
       await env.advanceTimers(4000);
       assert.equal(env.activeOverlays.size, 0);
-      assert.deepEqual(env.activeTimers(), []);
+      assert.deepEqual(timeouts(env), []);
       assert.equal(env.store.get(QUEUE), null);
     });
   }
@@ -739,14 +744,14 @@ test("an interrupted release still works after reflow and ignores stale move eve
   const { env, toast } = await interruptHoveredCard(true);
   await env.advanceTimers(350);
   assert.equal(toast.view.exitingCards.size, 0);
-  assert.deepEqual(env.activeTimers(), []);
+  assert.deepEqual(timeouts(env), []);
   const up = idle(toast);
   fire(toast, up, outside(100), 1);
-  assert.deepEqual(env.activeTimers().map(t => t.ms), repeated(6, 2600));
+  assert.deepEqual(timeouts(env).map(t => t.ms), repeated(6, 2600));
   hover(toast, true);
   fire(toast, up, outside(100), 0);
   assert.equal(toast.view.panelHovered, true);
-  assert.deepEqual(env.activeTimers(), []);
+  assert.deepEqual(timeouts(env), []);
 });
 
 test("new presses, hover-leave and panel teardown discard an interrupted release", async () => {
