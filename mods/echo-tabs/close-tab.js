@@ -176,7 +176,7 @@ export class CloseTabPrompt {
       .w_full().min_h(0), t, DIALOG_RADIUS, "dialog", surface => surface
       .px(16).pt(18).pb(12).gap(14).text_size(13)
       .child(h_flex().items_center().gap(12)
-        .child(image("mods/echo-tabs/echo.png").size(42).flex_none())
+        .child(image("mods/echo-tabs/herdr.png").size(42).flex_none())
         .child(v_flex().flex_1().min_w(0).gap(5)
           .child(div().text_size(13).font_semibold().text_color(t.foreground).child(title))
           .child(div().text_size(12).text_color(t.muted).child(subtitle))))

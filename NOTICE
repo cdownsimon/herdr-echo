@@ -70,4 +70,5 @@ The full Ghostty and earlier Liquid Glass packages bundle Git Graph and Better I
 Echo replaces Better Icons with echo-icons.
 
 Echo builds on the Liquid Glass workspace and includes modified
-Herdr 0.1.16 menu, new-menu, picker and toast source files.
+Herdr 0.1.16 menu, new-menu, picker and toast source files and a PNG version
+of the Herdr macOS application icon from the same installed release.
