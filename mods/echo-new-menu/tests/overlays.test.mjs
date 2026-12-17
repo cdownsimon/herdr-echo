@@ -3004,3 +3004,21 @@ test("Spotlight drill clips translated rows inside 8 px bounds and contrast them
     nm.view.close();
   }
 });
+
+test("Focus removes split commands and bindings even after the picker cached them", async () => {
+  for (const mode of ["commands", "keybinds"]) {
+    const env = await openPalette(mode, { keys: [
+      { section: higKeys, keys: "cmd-d", action: "echo-chrome.split-right" },
+      { section: higKeys, keys: "cmd-shift-d", action: "echo-chrome.split-down" },
+    ] });
+    const splits = () => env.view.rows().filter(r => r.command?.startsWith("echo-chrome.split-"));
+    const before = splits();
+    assert.equal(before.length, 2);
+    env.store.set("echo.focus-mode", { active: true });
+    assert.equal(splits().length, 0);
+    env.view.go(before[0], env.cx);
+    assert.equal(env.runs.length, 0);
+    env.store.delete("echo.focus-mode");
+    assert.equal(splits().length, 2);
+  }
+});

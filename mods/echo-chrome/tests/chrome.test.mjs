@@ -15,7 +15,7 @@ test("the tight layout aligns the sidebar, tabs and inspector below the drag ban
   const [sidebarTop, sidebarList] = sidebar.children;
   assert.equal(shell.type, "row");
   assert.equal(sidebar.type, "column");
-  assert.deepEqual([sidebar.size.px, sidebar.min, sidebar.max], [244, 180, 440]);
+  assert.deepEqual([sidebar.size.px, sidebar.min, sidebar.max], [244, 0, 440]);
   assert.deepEqual([ui.layout.padding, shell.gap, sidebar.gap, work.gap, body.gap, center.gap, main.content.pane.gap],
     [4, 4, 4, 4, 4, 4, 4]);
   assert.equal(sidebarTop.window_drag, true);
@@ -2154,4 +2154,58 @@ test("the workspace title is one line: the name, a branch icon and branch, then 
   const machineOnly = ui.node("workspace-subtitle");
   assert.equal(machineOnly.childrenList.length, 1, "no branch: no icon and no separator");
   assert.equal(strings(machineOnly).trim(), "This Mac");
+});
+
+test("Focus mode blocks splits until restored and leaves native split zoom intact", async () => {
+  const ui = await fixture();
+  ui.data.set(ui.systemKey, { reduceMotion: true });
+  ui.space.tabs = [{ id: "t", active: true }];
+  ui.panes.push({ tab: "t", pane: "p", focused: true });
+  ui.sidebar.size.px = 276;
+  ui.inspector.size.px = 411;
+  await ui.dispatch("focus-pane:stale");
+  assert.equal(ui.data.get("echo.focus-mode"), undefined);
+  await ui.dispatch("focus-pane:p");
+  assert.equal(ui.data.get("echo.focus-mode").active, true);
+  const sizes = () => ui.commands.filter(([cmd]) => cmd === "layout.resize").map(([, a]) => [a.id, a.px]);
+  assert.deepEqual(sizes(), [["sidebar", 0], ["inspector", 0], ["tabs", 0]]);
+  ui.space.tabs = [{ id: "other", active: true }];
+  ui.panes.push({ tab: "other", pane: "q", focused: true }, { tab: "other", pane: "r" });
+  await ui.dispatch("split-right");
+  await ui.dispatch("split-down");
+  assert.equal(ui.commands.some(([cmd]) => cmd === "pane.split"), false);
+  await ui.dispatch("focus-pane");
+  assert.deepEqual(sizes().slice(3), [["sidebar", 276], ["inspector", 411], ["tabs", 36]]);
+  assert.equal(ui.data.get("echo.focus-mode"), null);
+  await ui.dispatch("focus-pane:r");
+  await ui.dispatch("split-right");
+  await ui.dispatch("split-down");
+  assert.deepEqual(ui.commands.slice(-3), [["pane.zoom", { pane: "r" }],
+    ["pane.split", { direction: "right" }], ["pane.split", { direction: "down" }]]);
+});
+
+test("Focus reverses on a single timer and restores saved sizes after interruption", async () => {
+  let now = 0;
+  const ui = await fixture({ clock: class extends Date { static now() { return now; } } });
+  ui.space.tabs = [{ id: "t", active: true }];
+  ui.panes.push({ tab: "t", pane: "p", focused: true });
+  await ui.dispatch("focus-pane");
+  const timer = ui.intervals.at(-1);
+  assert.equal(timer.ms, 32);
+  now = 96;
+  timer.cb();
+  const width = ui.chrome.focusState.sizes.sidebar;
+  assert.ok(width > 0 && width < 244);
+  await ui.dispatch("focus-pane");
+  assert.equal(ui.intervals.at(-1), timer);
+  assert.equal(ui.chrome.focusState.sizes.sidebar, width);
+  now += 600;
+  timer.cb();
+  assert.ok(timer.cancelled);
+  assert.equal(ui.chrome.focusState, null);
+  ui.data.set("echo.focus-mode", { active: true, sidebar: 250, tabs: 36, inspector: 460 });
+  ui.sidebar.size.px = ui.inspector.size.px = 0;
+  ui.render();
+  assert.deepEqual(ui.commands.slice(-3).map(([, a]) => a.px), [250, 460, 36]);
+  assert.equal(ui.data.get("echo.focus-mode"), null);
 });

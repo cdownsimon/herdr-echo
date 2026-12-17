@@ -31,7 +31,9 @@ const PICKER_RADIUS = 22;
 const ROW_RADIUS = 14;
 const SEARCH_BAR_HEIGHT = 46;
 const SCOPE_CHIPS_HEIGHT = 28;
+const BLOCKED_IN_FOCUS = new Set(["pane.split", "echo-chrome.split-right", "echo-chrome.split-down", "app.palette"]);
 const NO_RESTORE_FOCUS = new Set([
+  "echo-chrome.split-right", "echo-chrome.split-down",
   "app.check_updates", "app.feedback", "app.hide", "app.palette", "app.quit", "app.settings",
   "app.welcome", "app.whats_new", "layout.clone", "layout.reset", "mod.clone", "mod.open",
   "pane.close", "pane.go", "pane.rename", "pane.split", "space.close", "space.new",
@@ -494,11 +496,13 @@ export default class Picker extends View {
       const keyList = keys();
       const mac = appWindow()?.platform === "macos";
       const extras = this.mods.extras;
+      const focusMode = Boolean(shared("echo.focus-mode"));
       let pc = this._paletteCache;
-      if (!pc || pc.mac !== mac || !sameExtras(pc.extras, extras) || !sameDefs(pc.defs, defs) || !sameKeys(pc.keyList, keyList)) {
-        const catalog = commandCatalog(defs, extras);
-        const bindings = keybindingRows(keyList, catalog, defs, mac);
-        pc = this._paletteCache = { defs: snapshotDefs(defs), extras: snapshotExtras(extras), keyList: snapshotKeys(keyList), mac, catalog, bindings };
+      if (!pc || pc.focusMode !== focusMode || pc.mac !== mac || !sameExtras(pc.extras, extras) || !sameDefs(pc.defs, defs) || !sameKeys(pc.keyList, keyList)) {
+        const available = row => !focusMode || !BLOCKED_IN_FOCUS.has(row.command);
+        const catalog = commandCatalog(defs, extras).filter(available);
+        const bindings = keybindingRows(keyList, catalog, defs, mac).filter(available);
+        pc = this._paletteCache = { focusMode, defs: snapshotDefs(defs), extras: snapshotExtras(extras), keyList: snapshotKeys(keyList), mac, catalog, bindings };
       }
       const rc = this._modeRowsCache;
       if (rc && rc.mode === this.mode && rc.filter === this.filter && rc.catalog === pc.catalog
@@ -660,6 +664,7 @@ export default class Picker extends View {
     const launch = (command, args) => cx.spawn(c =>
       runTerminal(command, args, { dispatch: action => this.dismiss(c, action, false) }));
     if (r.kind === "action") {
+      if (BLOCKED_IN_FOCUS.has(r.command) && shared("echo.focus-mode")) return;
       if (this.mode === "commands") {
         this.recent = rememberCommand(this.recent, r.id);
         localStorage.setItem(recentKey, JSON.stringify(this.recent));

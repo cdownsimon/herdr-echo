@@ -15,6 +15,7 @@ import { afterRender, windowVisible, visibleExec, visibleKnownAgents,
 import { activateBlocked, liveBlocked, NEEDS_YOU_WIDTH, needsYouExitingKey, NeedsYouMenu, needsYouMenuHeight, needsYouOverlayKey, needsYouSuppressKey } from "./needs-you.js";
 
 const LAYOUT = "echo";
+const FOCUS_MODE = "echo.focus-mode";
 const INSPECTOR_WIDTH = "echo-browser.inspector-width";
 const DRAWER_SPRING = { response: 290, damping: 0.86 };
 const NEW_MENU_OPEN = "echo-new-menu.overlay";
@@ -180,6 +181,12 @@ export default class Chrome extends View {
         const command = await nextCommand();
         if (this.closed) break;
         if (shared("layout") !== LAYOUT) continue;
+        if (command === "focus-pane" || command.startsWith("focus-pane:"))
+          this.toggleFocus(command.split(":")[1], cx);
+        if (command === "split-right" || command === "split-down") {
+          if (!this.focusState) run("pane.split", { direction: command.slice(6) });
+        }
+        if (this.focusState && /^(hide-inspector|show-|run-)/.test(command)) this.restorePanels();
         if (command === "toggle-reduce-transparency") setShared(transparencyKey, shared(transparencyKey) !== true);
         if (command === "open-browser-tab") {
           const space = spaces().find(s => s.active);
@@ -193,7 +200,7 @@ export default class Chrome extends View {
             run(siblingZoomed ? "pane.zoom" : "pane.focus", { pane: existing.pane });
           } else run("tab.new", { space: space.id, name: "Browser", mod: "echo-browser" });
         }
-        if (command === "toggle-inspector") toggleInspector();
+        if (command === "toggle-inspector") this.toggleInspector();
         if (command === "hide-inspector") showInspector(null);
         if (typeof command === "string" && command.startsWith("show-")
             && inspectorItems(layout()).some(item => item.id === command.slice(5)))
@@ -309,6 +316,7 @@ export default class Chrome extends View {
       closeOverlay(this.newMenuOverlay);
       setShared(NEW_MENU_OPEN, null);
     }
+    this.focusTimer?.cancel();
     this.syncTimer?.cancel();
     this.syncTimer = null;
     this.needsYouTimer?.cancel();
@@ -575,8 +583,8 @@ export default class Chrome extends View {
     const focused = TOOLBAR_IDS.find(id => this.controlFocus.get(id)?.is_focused?.());
     if (focused && focused !== this.toolbarFocusedControl) this.toolbarActiveControl = focused;
     this.toolbarFocusedControl = focused;
-    const leftOpen = !findLayoutNode(root, "sidebar")?.hidden;
-    const rightOpen = inspectorOpen(findLayoutNode(root, "inspector"));
+    const leftOpen = !this.focusState && !findLayoutNode(root, "sidebar")?.hidden;
+    const rightOpen = !this.focusState && inspectorOpen(findLayoutNode(root, "inspector"));
     const newTab = this.button(t, mat, "tab-new", "New Tab", "mods/echo-icons/ui/plus.svg",
       (cx, keyboard) => this.openNewMenu(cx, root, keyboard),
       { rounding: ACTIONS_BUTTON_RADIUS, onPress: event => { this.newTabAnchor = belowButton(event, true, NEW_MENU_WIDTH); } });
@@ -584,7 +592,7 @@ export default class Chrome extends View {
     const inspectorLabel = rightOpen ? "Hide Inspector" : "Show Inspector";
     const inspector = this.button(t, mat, "inspector-toggle", inspectorLabel,
       `mods/echo-chrome/icons/panel-right${rightOpen ? "-filled" : ""}.svg`,
-      toggleInspector, { rounding: ACTIONS_BUTTON_RADIUS, tip: `${inspectorLabel} (⌥⌘I)`, color: rightOpen ? t.foreground : t.muted }).aria_selected(rightOpen);
+      () => this.toggleInspector(), { rounding: ACTIONS_BUTTON_RADIUS, tip: `${inspectorLabel} (⌥⌘I)`, color: rightOpen ? t.foreground : t.muted }).aria_selected(rightOpen);
     const badge = Boolean(updates().app.ready);
     const dot = shown => div().size(5).rounded_full().when(shown, el => el.bg(t.blocked));
     const settingsButton = this.button(t, mat, "settings", "Settings", "mods/echo-icons/ui/settings.svg",
@@ -702,6 +710,7 @@ export default class Chrome extends View {
   }
 
   pendingInspectorWidth() {
+    if (shared(FOCUS_MODE)) return;
     const roundedWidth = Math.round(this.inspectorPixels), prev = shared(INSPECTOR_WIDTH);
     if (roundedWidth <= 0 || roundedWidth === prev) return;
     if (prev == null && !panes().some(p => p.mod === "echo-browser")) return;
@@ -865,13 +874,87 @@ export default class Chrome extends View {
     return this.inspectorSurface.render(header, "inspector-tabs", t, { part: "top" });
   }
 
+  toggleFocus(target, cx) {
+    if (!this.focusState) {
+      const tab = spaces().find(s => s.active)?.tabs.find(t => t.active);
+      const local = panes().filter(p => p.tab === tab?.id);
+      const pane = target ?? local.find(p => p.focused)?.pane ?? local[0]?.pane;
+      if (!pane || !local.some(p => p.pane === pane)) return;
+      if (local.length > 1) {
+        run("pane.zoom", { pane });
+        return;
+      }
+
+      // The inspector can become visible in another space. Preserve its width even when hidden.
+      const root = layout(), saved = {};
+      for (const id of ["sidebar", "inspector", "tabs"]) {
+        const px = findLayoutNode(root, id)?.size?.px;
+        if (Number.isFinite(px) && px > 0) saved[id] = px;
+      }
+      this.focusState = { saved, sizes: { ...saved }, ratio: 1, speed: 0, goal: 1 };
+    }
+    const f = this.focusState;
+    f.goal = 1 - f.goal;
+    setShared(FOCUS_MODE, { ...f.saved, active: !f.goal });
+    if (this.focusTimer) return;
+    f.time = Date.now();
+    if (reduceMotion()) this.advanceFocus();
+    else this.focusTimer = cx.timer.every(32, () => this.advanceFocus());
+  }
+
+  advanceFocus() {
+    const f = this.focusState;
+    if (!f || this.closed || shared("layout") !== LAYOUT) return;
+    // A critically damped spring keeps its velocity when the user reverses direction.
+    const now = Date.now(), dt = Math.max(0, now - f.time) / 1000;
+    f.time = now;
+    const rate = f.goal ? 21 : 23;
+    const d = f.ratio - f.goal, b = f.speed + rate * d, decay = Math.exp(-rate * dt);
+    f.ratio = f.goal + (d + b * dt) * decay;
+    f.speed = (f.speed - rate * b * dt) * decay;
+    const done = reduceMotion() || (Math.abs(f.ratio - f.goal) < .001 && Math.abs(f.speed) < .04);
+    if (done) { f.ratio = f.goal; f.speed = 0; }
+    for (const [id, px] of Object.entries(f.saved)) {
+      const size = Math.round(px * f.ratio);
+      if (f.sizes[id] !== size) {
+        run("layout.resize", { id, px: size });
+        f.sizes[id] = size;
+      }
+    }
+    if (!done) return;
+    this.focusTimer?.cancel();
+    this.focusTimer = null;
+    if (f.goal) {
+      this.focusState = null;
+      setShared(FOCUS_MODE, null);
+    }
+  }
+
+  restorePanels() {
+    // Herdr persists intermediate sizes. Recover them too if the layout was reloaded mid-flight.
+    const saved = this.focusState?.saved ?? shared(FOCUS_MODE);
+    if (!saved) return;
+    this.focusTimer?.cancel();
+    this.focusTimer = null;
+    this.focusState = null;
+    for (const id of ["sidebar", "inspector", "tabs"]) {
+      const px = saved[id];
+      if (Number.isFinite(px) && px > 0) run("layout.resize", { id, px });
+    }
+    setShared(FOCUS_MODE, null);
+  }
+
   clampBlockWidths(root) {
+    if (this.focusState) return;
+    // The first frame after startup still has the collapsed sizes. Never clamp that frame.
+    if (shared(FOCUS_MODE)) return this.restorePanels();
     this.pendingWidthClamps ??= new Map();
     for (const id of ["sidebar", "inspector"]) {
       const node = findLayoutNode(root, id);
       const px = node?.size?.px;
       if (!Number.isFinite(px) || !Number.isFinite(node.min) || !Number.isFinite(node.max)) continue;
-      const bounded = Math.max(node.min, Math.min(node.max, px));
+      // The layout allows zero during Focus mode. Keep normal drag limits here.
+      const bounded = Math.max(id === "sidebar" ? 180 : 292, Math.min(node.max, px));
       if (bounded === px) this.pendingWidthClamps.delete(id);
       else if (this.pendingWidthClamps.get(id) !== px) {
         this.pendingWidthClamps.set(id, px);
@@ -886,10 +969,23 @@ export default class Chrome extends View {
     return phase;
   }
 
+  toggleInspector() {
+    if (this.focusState) {
+      const open = inspectorOpen(findLayoutNode(layout(), "inspector"));
+      this.restorePanels();
+      if (open) return;
+    }
+    toggleInspector();
+  }
+
   toggleSidebar(cx) {
     if (this.closed) return;
     const sidebar = findLayoutNode(layout(), "sidebar");
     if (!sidebar || shared("layout") !== LAYOUT) return;
+    if (this.focusState) {
+      this.restorePanels();
+      if (!sidebar.hidden) return;
+    }
     const phase = shared(sidebarMotionKey);
     this.sidebarFinish?.cancel();
     if (sidebar.hidden || phase?.kind === "exit") {
@@ -977,8 +1073,9 @@ export default class Chrome extends View {
     const place = machine !== name ? machine : null;
     const macRoom = w?.platform === "macos" && !w.fullscreen;
     const showRoom = macRoom && hidden;
-    const trafficRoom = showRoom ? TRAFFIC_ROOM : 0;
-    const snapRoom = !this.trafficRoomReady || this.lastSidebarHidden !== hidden;
+    const trafficRoom = showRoom ? TRAFFIC_ROOM : macRoom && this.focusState
+      ? Math.max(0, TRAFFIC_ROOM - (sidebar?.size?.px ?? 0)) : 0;
+    const snapRoom = Boolean(this.focusState) || !this.trafficRoomReady || this.lastSidebarHidden !== hidden;
     this.trafficRoomReady = true;
     this.lastSidebarHidden = hidden;
     const roomSpacer = springMotion(div().id("traffic-room").h(1).flex_none().w(trafficRoom).mr(-GROUP_GAP),

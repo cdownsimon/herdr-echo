@@ -24,8 +24,8 @@ const curated = {
     ["Move tab right", "tab.move", { by: 1 }],
   ],
   Pane: [
-    ["Split right", "pane.split", { direction: "right" }], ["Split down", "pane.split", { direction: "down" }],
-    ["Close pane", tabs + "request-close-pane"], ["Zoom pane", "pane.zoom"], ["Rename pane", "pane.rename"],
+    ["Split right", chrome + "split-right"], ["Split down", chrome + "split-down"],
+    ["Close pane", tabs + "request-close-pane"], ["Toggle Focus mode or zoom pane", chrome + "focus-pane"], ["Rename pane", "pane.rename"],
     ...dirs.map(direction => ["Focus pane " + direction, "pane.go", { direction }]),
     ...dirs.map(direction => ["Swap pane " + direction, "pane.swap", { direction }]),
   ],
@@ -169,7 +169,7 @@ export function commandCatalog(definitions, extras) {
   represented.add("space.close"); // The curated Close space action owns the confirmation.
   represented.add("tab.rename"); // The curated Rename tab action opens the Liquid Glass rename dialog.
   represented.add("space.rename"); // The curated Rename space action opens the Liquid Glass rename dialog.
-  for (const native of ["space.next", "space.prev", "agent.next", "agent.prev", "app.help"]) represented.add(native);
+  for (const native of ["space.next", "space.prev", "agent.next", "agent.prev", "app.help", "pane.split", "pane.zoom"]) represented.add(native);
   for (const { name, args, about } of definitions) {
     if (!represented.has(name) && !args.some(arg => arg.required))
       rows.set(name, action("Other Commands", humanize(name), name, {}, undefined, about));

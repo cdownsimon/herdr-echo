@@ -1234,7 +1234,7 @@ export default class Tabs extends View {
         })
         .child(svg("mods/echo-icons/ui/plus.svg").size(14).text_color(this.newTabHovered ? t.foreground : t.muted)),
         t, NEW_TAB_SIZE / 2, { showFocus: !(this.newTabHovered || (this.pointerFocusNewTab && this.newTabFocus?.is_focused?.())) }));
-    return h_flex().size_full().min_w(0).items_center()
-      .child(this.material.render("tabs", strip, t, STRIP_HEIGHT / 2, "toolbar", "full", false, look, frame.reduced).w_full().h(STRIP_HEIGHT).min_w(0));
+    return h_flex().size_full().min_w(0).items_center().relative().overflow_hidden()
+      .child(this.material.render("tabs", strip, t, STRIP_HEIGHT / 2, "toolbar", "full", false, look, frame.reduced).w_full().h(STRIP_HEIGHT).min_w(0).absolute().bottom(0).left(0));
   }
 }

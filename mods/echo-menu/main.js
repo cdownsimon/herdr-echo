@@ -37,8 +37,9 @@ function items(p, git) {
       // no pane to split, zoom or close: its pane is the block's id.
       const inTab = panes().some((pane) => pane.pane === tg.pane);
       return [
-        ...(inTab
-          ? [
+        ...(inTab && herdr.shared("echo.focus-mode")
+          ? [["Exit Focus Mode", "pane.zoom", { pane: tg.pane }]]
+          : inTab ? [
               ["Split Right", "pane.split", { direction: "right", pane: tg.pane }],
               ["Split Down", "pane.split", { direction: "down", pane: tg.pane }],
               ["Zoom", "pane.zoom", { pane: tg.pane }],
@@ -238,6 +239,10 @@ export default class Menu extends View {
         : { role: "rename-tab", spaceId: target.space, tabId: target.id };
       openOverlay({ mod: "echo-tabs", kind: "dialog", width: 484,
         frame: "none", modal: true, props: prompt });
+    } else if (it[1] === "pane.zoom") {
+      herdr.run(`echo-chrome.focus-pane:${it[2].pane}`);
+    } else if (it[1] === "pane.split" && herdr.shared("echo.focus-mode")) {
+      return;
     } else if (it[1] === "pane.close") {
       herdr.run(`echo-tabs.request-close-pane:${it[2].pane}`);
     } else if (it[1] === "tab.close" || it[1] === "space.close") {

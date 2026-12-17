@@ -585,7 +585,7 @@ export const mentionMethods = {
   },
 
   mentionSplitOk() {
-    return Boolean(this.mentionOrigin?.pane && this.mentionOrigin.tab && this.mentionOriginLive());
+    return !shared("echo.focus-mode") && Boolean(this.mentionOrigin?.pane && this.mentionOrigin.tab && this.mentionOriginLive());
   },
 
   mentionKey(e, cx) {

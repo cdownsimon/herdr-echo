@@ -63,7 +63,7 @@
           "size": {
             "px": 244
           },
-          "min": 180,
+          "min": 0,
           "max": 440,
           "type": "column",
           "gap": 4,
@@ -172,7 +172,7 @@
                   "size": {
                     "px": 352
                   },
-                  "min": 292,
+                  "min": 0,
                   "max": 740,
                   "hidden": true,
                   "gap": 0,

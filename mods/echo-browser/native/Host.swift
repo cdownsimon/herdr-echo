@@ -42,7 +42,7 @@ func browserShortcut(key: String, keyCode: UInt16, mods: NSEvent.ModifierFlags) 
         if let index = Int(key), (1...9).contains(index) { return .host("tab.select", args: ["index": index]) }
         switch key {
         case "b": return .host(chrome + "toggle-sidebar", hidePanel: false)
-        case "d": return .host("pane.split", args: ["direction": "right"], hidePanel: false)
+        case "d": return .host(chrome + "split-right", hidePanel: false)
         case "t": return .host(tabs + "new-tab")
         case "w": return .host(tabs + "request-close")
         case "p": return .host(tabs + "open-search")
@@ -52,10 +52,10 @@ func browserShortcut(key: String, keyCode: UInt16, mods: NSEvent.ModifierFlags) 
         }
     }
     if mods == [.command, .shift] {
-        if keyCode == 36 { return .host("pane.zoom", hidePanel: false) }
+        if keyCode == 36 { return .host(chrome + "focus-pane", hidePanel: false) }
         switch key {
         case "z": return .edit("redo:")
-        case "d": return .host("pane.split", args: ["direction": "down"], hidePanel: false)
+        case "d": return .host(chrome + "split-down", hidePanel: false)
         case "p": return .host(tabs + "open-palette")
         case "l": return .host(tabs + "open-layouts")
         case "o": return .host(tabs + "open-mentioned")

@@ -30,7 +30,7 @@ export const paneHeaderMethods = {
       .on_click((_e, cx) => {
         if (this.isClosed) return;
         cx.stop_propagation();
-        run(command, args);
+        if (command !== "pane.split" || !shared("echo.focus-mode")) run(command, args);
       })
       .child(svg(`mods/echo-git/changes/icons/${icon}.svg`).size(14));
   },
@@ -118,7 +118,7 @@ export const paneHeaderMethods = {
       .when(Boolean(this.hovered), (el) =>
         el
           .when(p.mod === "echo-git", (el) => el.child(this.FullFileButton()))
-          .child(
+          .when(!shared("echo.focus-mode"), controls => controls.child(
             this.paneButton(t, `ph-r-${pane}`, "split-right", "pane.split", {
               direction: "right",
               pane,
@@ -129,9 +129,9 @@ export const paneHeaderMethods = {
               direction: "down",
               pane,
             }),
-          )
+          ))
           .child(
-            this.paneButton(t, `ph-z-${pane}`, p.zoomed ? "unzoom" : "zoom", "pane.zoom", { pane }),
+            this.paneButton(t, `ph-z-${pane}`, p.zoomed || shared("echo.focus-mode") ? "unzoom" : "zoom", `echo-chrome.focus-pane:${pane}`),
           )
           .child(this.paneButton(t, `ph-x-${pane}`, "close", `echo-tabs.request-close-pane:${pane}`)),
       );

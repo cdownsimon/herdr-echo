@@ -1039,7 +1039,6 @@ final class PreviewHostApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
         }
         var command: String?
-        var commandArgs: [String: Any] = [:]
         if inLightbox && mods == .command && key == "k" { command = "echo-tabs.open-palette" }
         if (key == "/" || key == "?") && (mods == .command || mods == [.command, .shift]) {
             command = "echo-tabs.open-keybinds"
@@ -1051,12 +1050,13 @@ final class PreviewHostApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if key == "w", mods == .command { command = "echo-tabs.request-close" }
         if key == "t", mods == .command { command = "tab.new" }
         if key == "b", mods == .command { command = "echo-chrome.toggle-sidebar" }
-        if key == "d", mods == .command { command = "pane.split"; commandArgs = ["direction": "right"] }
-        if key == "d", mods == [.command, .shift] { command = "pane.split"; commandArgs = ["direction": "down"] }
+        if key == "d", mods == .command { command = "echo-chrome.split-right" }
+        if key == "d", mods == [.command, .shift] { command = "echo-chrome.split-down" }
         if mods == [.command, .option] {
             command = ["0": "hide-inspector", "1": "show-files", "2": "show-source-control", "3": "show-browser"][key ?? ""]
                 .map { "echo-chrome." + $0 }
         }
+        if e.keyCode == 36, mods == [.command, .shift] { command = "echo-chrome.focus-pane" }
         if e.keyCode == 48, mods == .control { command = "tab.next" }
         if e.keyCode == 48, mods == [.control, .shift] { command = "tab.prev" }
         if mods == [.command, .shift] {
@@ -1066,7 +1066,7 @@ final class PreviewHostApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if mods == .command, let index = Int(key ?? ""), (1...9).contains(index) {
             return forward("tab.select", ["index": index])
         }
-        return command.map { forward($0, commandArgs) } ?? false
+        return command.map { forward($0, [:]) } ?? false
     }
 
     private func sendToHost(_ command: String, args: [String: Any] = [:]) -> Bool {

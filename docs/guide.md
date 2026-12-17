@@ -18,7 +18,8 @@ Clear the query and select **All** to restore your previous folds and scroll pos
 | --- | --- |
 | Global search, Commands, Keybinds, Switch Layout | ⌘P, ⇧⌘P, ⌘/, ⇧⌘L |
 | New tab, close, rename tab, rename space | ⌘T, ⌘W, F2, ⇧F2 |
-| Split right, split down, toggle zoom | ⌘D, ⇧⌘D, ⇧⌘↩ |
+| Split right or down outside Focus mode | ⌘D, ⇧⌘D |
+| Toggle Focus mode on a single pane or zoom an existing split | ⇧⌘↩ |
 | Show Files, Source Control or Browser | ⌥⌘1, ⌥⌘2, ⌥⌘3 |
 | Toggle inspector, hide inspector, toggle sidebar | ⌥⌘I, ⌥⌘0, ⌘B |
 | Find, files mentioned by the active terminal | ⌘F, ⇧⌘O |

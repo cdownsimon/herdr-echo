@@ -118,8 +118,8 @@ export default class Pane extends View {
     const [label, tip] = {
       "split-right": ["Split Right", "Split Right (⌘D)"],
       "split-down": ["Split Down", "Split Down (⌘⇧D)"],
-      zoom: ["Zoom Pane", "Zoom Pane (⌘⇧↩)"],
-      unzoom: ["Exit Zoom", "Exit Zoom (⌘⇧↩)"],
+      zoom: command === "pane.zoom" ? ["Zoom Pane", "Zoom Pane (⌘⇧↩)"] : ["Enter Focus Mode", "Enter Focus Mode (⌘⇧↩)"],
+      unzoom: command === "pane.zoom" ? ["Exit Zoom", "Exit Zoom (⌘⇧↩)"] : ["Exit Focus Mode", "Exit Focus Mode (⌘⇧↩)"],
       close: ["Close Pane", "Close Pane (⌘⇧W)"],
     }[icon];
     const isClose = icon === "close";
@@ -132,7 +132,7 @@ export default class Pane extends View {
       .on_click((_e, cx) => {
         if (this.closed) return;
         cx.stop_propagation();
-        run(command, args);
+        if (command !== "pane.split" || !shared("echo.focus-mode")) run(command, args);
       });
     let styled;
     if (isClose) {
@@ -233,10 +233,15 @@ export default class Pane extends View {
       return div().h(18);
     };
     const showActions = Boolean(this.hovered || paneActive);
+    const focusMode = shared("echo.focus-mode");
+    const nativeZoom = !focusMode && (split || p.zoomed);
     const actionIcons = [
-      [`ph-r-${pane}`, "split-right", "pane.split", { direction: "right", pane }],
-      [`ph-d-${pane}`, "split-down", "pane.split", { direction: "down", pane }],
-      [`ph-z-${pane}`, p.zoomed ? "unzoom" : "zoom", "pane.zoom", { pane }],
+      ...(!focusMode ? [
+        [`ph-r-${pane}`, "split-right", "pane.split", { direction: "right", pane }],
+        [`ph-d-${pane}`, "split-down", "pane.split", { direction: "down", pane }],
+      ] : []),
+      [`ph-z-${pane}`, (nativeZoom ? p.zoomed : focusMode?.active) ? "unzoom" : "zoom",
+        nativeZoom ? "pane.zoom" : `echo-chrome.focus-pane:${pane}`, nativeZoom ? { pane } : undefined],
       [`ph-x-${pane}`, "close", `echo-tabs.request-close-pane:${pane}`],
     ];
     const actionRow = (shown, interactive = false) => {
@@ -245,8 +250,8 @@ export default class Pane extends View {
       if (terminal) row.child(this.terminalId(t, pane, terminal, look, interactive, monoFont, reduced))
         .child(div().w(1).h(12).flex_none().bg(t.border));
       if (!shown && !interactive) {
-        // Reserve the exact width of 4 × 24px action icons + 3 × 8px gaps (120px) without allocating 4 hidden SVGs.
-        return row.child(div().w(120).h(24).flex_none());
+        // Reserve each 24px button and the 8px gaps without allocating hidden SVGs.
+        return row.child(div().w(actionIcons.length * 32 - 8).h(24).flex_none());
       }
       return row.children(actionIcons.map(([id, icon, cmd, args]) => interactive
         ? this.button(t, id, icon, cmd, args, look)

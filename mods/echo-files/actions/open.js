@@ -174,7 +174,7 @@ export const openMethods = {
   // originating tab — it never takes over or renames the agent's tab. A second
   // open while one split is still landing is ignored instead of double-splitting.
   openBeside(file, origin, cx) {
-    if (!origin?.tab) return null;
+    if (!origin?.tab || shared("echo.focus-mode")) return null;
     const entries = viewerEntries();
     const existing = Object.entries(entries).find(
       ([, e]) => e.companion && e.tab === origin.tab && e.space === origin.space && this.viewerIsLive(e),

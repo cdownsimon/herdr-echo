@@ -414,7 +414,7 @@ test("reopened terminal menus share the glass card and dispatch the original pan
   const actions = [
     ["Split Right", "pane.split", { pane: "p", direction: "right" }],
     ["Split Down", "pane.split", { pane: "p", direction: "down" }],
-    ["Zoom", "pane.zoom", { pane: "p" }],
+    ["Zoom", "echo-chrome.focus-pane:p", {}],
     ["Copy Terminal ID", "copy", "child"],
     ["Send Right-Clicks to Pane", "terminal.right_click", { terminal: "child", to: "program" }],
     ["Close Pane", "echo-tabs.request-close-pane:p", {}],
@@ -719,4 +719,12 @@ test("hidden cold menu waits to start its checkout lookup and deadline until pre
   for (const call of execs.slice(1)) call.resolve({ code: 0, stdout: "/repo/.git" });
   await Promise.all(tasks);
   assert.deepEqual(labels(), main);
+});
+
+test("Focus mode removes both pane splits from the context menu", async () => {
+  const { menu, cx, env, labels } = await fixture(undefined, { tab: "pane", terminal: true });
+  env.store.set("echo.focus-mode", { active: true });
+  menu.render(cx);
+  assert.equal(labels()[0], "Exit Focus Mode");
+  assert.ok(!labels().some(label => label.startsWith("Split")));
 });

@@ -792,7 +792,10 @@ export class SidebarSurface {
     const isReduced = reduced ?? reduceMotion();
     const duration = pending ? 0 : (isReduced ? motionTime(CROSSFADE_MS, false, true) : exiting ? EXIT_MS : ENTER_MS);
     const seed = phase?.kind === "enter" && phase.seed;
-    const body = surface.absolute().top(0).bottom(0).left(0).w_full().opacity(seed ? 0.28 : displaced ? 0 : 1);
+    const width = shared("echo.focus-mode")?.sidebar;
+    const body = surface.absolute().top(0).bottom(0)
+      .when(Boolean(width), el => el.right(0).w(width))
+      .when(!width, el => el.left(0).w_full()).opacity(seed ? 0.28 : displaced ? 0 : 1);
     const direction = exiting ? OUT : IN;
     const root = div().size_full().relative().overflow_hidden()
       .child(tween(body, "opacity", duration, direction, isReduced));
@@ -899,8 +902,9 @@ export class InspectorSurface {
     tween(content, "opacity", switched || (!enter && this.pending) ? 0 : duration, direction);
     this.material ??= new GlassTransition();
     const materialId = part === "full" ? "inspector" : `inspector-${part}`;
+    const width = shared("echo.focus-mode")?.inspector;
     const slab = this.material.render(materialId, content, t, radius, "fill", part).id("hig-inspector-surface")
-      .absolute().top(0).bottom(0).left(0).w_full().opacity(panelOpacity);
+      .absolute().top(0).bottom(0).left(0).w_full().when(Boolean(width), el => el.w(width)).opacity(panelOpacity);
     const root = div().relative().size_full().min_h(0).min_w(0).overflow_hidden()
       .child(tween(slab, "opacity", (enter && this.pending) || (switched && !exit) ? 0 : duration, direction));
     if (this.pending) {

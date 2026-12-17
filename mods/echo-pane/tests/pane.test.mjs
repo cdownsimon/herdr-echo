@@ -221,7 +221,7 @@ test("U6a shortcut tooltips and Full File pointer/active feedback", async () => 
   let frame = render();
   assert.ok(find(frame, "hint-ph-r-p1-Split Right (⌘D)"));
   assert.ok(find(frame, "hint-ph-d-p1-Split Down (⌘⇧D)"));
-  assert.ok(find(frame, "hint-ph-z-p1-Zoom Pane (⌘⇧↩)"));
+  assert.ok(find(frame, "hint-ph-z-p1-Enter Focus Mode (⌘⇧↩)"));
   assert.ok(find(frame, "hint-ph-x-p1-Close Pane (⌘⇧W)"));
 
   const fullBtn = find(frame, "diff-full-file-p1");
@@ -456,4 +456,17 @@ test("terminal ID copies without focusing the pane, expires, and clears on reuse
   assert.equal(last.cancelled, true);
   assert.equal(pane.copied, false);
   last.cb({ notify: () => assert.fail("closed timer notified") });
+});
+
+test("Focus hides split controls and rejects a click from the old frame", async () => {
+  const { env, render, cx } = await fixture();
+  const right = find(render(), "ph-r-p1");
+  env.store.set("echo.focus-mode", { active: true });
+  const frame = render();
+  assert.equal(find(frame, "ph-r-p1"), undefined);
+  assert.equal(find(frame, "ph-d-p1"), undefined);
+  assert.ok(find(frame, "hint-ph-z-p1-Exit Focus Mode (⌘⇧↩)"));
+  right.handlers.on_click({}, cx);
+  find(frame, "ph-z-p1").handlers.on_click({}, cx);
+  assert.deepEqual(env.commands.map(([cmd]) => cmd), ["echo-chrome.focus-pane:p1"]);
 });
