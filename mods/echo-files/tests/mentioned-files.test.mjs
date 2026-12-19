@@ -1147,7 +1147,8 @@ test("M8 regression SCENARIO_2: cold loading->list in constrained windows schedu
   // 2c. Timer cleanup on immediate dismissMention, animated OverlayMotion dismiss, mid-exit cancelDismiss,
   // initMentions, setMentionQuery, and bodyKind !== "list".
   const armTimer = inst => {
-    inst.query("s0");
+    inst.query(files5[0]); // A random temp path may itself contain "s0".
+    assert.equal(inst.picker.mentionFiltered.length, 1);
     inst.picker.mentionsView();
     inst.query("");
     const v = inst.picker.mentionsView();
@@ -1191,7 +1192,7 @@ test("M8 regression SCENARIO_2: cold loading->list in constrained windows schedu
   // setMentionQuery cancels active mentionSpringTimer (and stale callback becomes a no-op via token).
   const tQuery = armTimer(fSmall);
   assert.equal(tQuery.cancelled, false);
-  fSmall.query("s0");
+  fSmall.query(files5[0]);
   assert.equal(tQuery.cancelled, true);
   assert.equal(fSmall.picker.mentionSpringTimer, null);
   assert.equal(fSmall.picker.mentionSpringUntil, 0);
