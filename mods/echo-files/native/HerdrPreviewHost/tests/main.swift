@@ -1493,7 +1493,7 @@ do {
         let cdOff = body.count
         var out = body
         out.append(cd)
-        out.append(contentsOf: [0x50, 0x4b, 5, 6] + le16(0) + le16(0) + le16(members.count) + le16(members.count) + le32(cd.count) + le32(cdOff) + le16(0))
+        out.append(contentsOf: zipRecord([0x50, 0x4b, 5, 6], le16(0), le16(0), le16(members.count), le16(members.count), le32(cd.count), le32(cdOff), le16(0)))
         return out
     }
     let samplePayload = Data("<doc/>".utf8)
@@ -1565,7 +1565,7 @@ do {
         let stdEocd = Array(z64Doc.suffix(22))
         z64Doc.removeLast(22)
         let z64Off = UInt64(z64Doc.count)
-        z64Doc.append(contentsOf: [0x50, 0x4b, 6, 6] + le64(44) + le16(45) + le16(45) + le32(0) + le32(0) + le64(999_999) + le64(999_999) + le64(500 * 1024 * 1024) + le64(0))
+        z64Doc.append(contentsOf: zipRecord([0x50, 0x4b, 6, 6], le64(44), le16(45), le16(45), le32(0), le32(0), le64(999_999), le64(999_999), le64(500 * 1024 * 1024), le64(0)))
         z64Doc.append(contentsOf: [0x50, 0x4b, 6, 7] + le32(0) + le64(z64Off) + le32(1))
         var longEocd = Array(stdEocd.prefix(20))
         let commentLen = 65520
@@ -1607,7 +1607,7 @@ do {
         fullCd.append(existingCd)
         for _ in 0..<100_005 { fullCd.append(fillerEntry) }
         spoof.replaceSubrange(Int(origCdOff)..<spoof.count, with: fullCd)
-        spoof.append(contentsOf: [0x50, 0x4b, 5, 6] + le16(0) + le16(0) + le16(1) + le16(1) + le32(UInt32(fullCd.count)) + le32(origCdOff) + le16(0))
+        spoof.append(contentsOf: zipRecord([0x50, 0x4b, 5, 6], le16(0), le16(0), le16(1), le16(1), le32(UInt32(fullCd.count)), le32(origCdOff), le16(0)))
         let spoofDocx = dir.appendingPathComponent("spoof-100k.docx")
         try spoof.write(to: spoofDocx)
         expect(validateQuickLookFile(spoofDocx.path) == .limitExceeded, "spoofed totalEntries=1 hiding >100k CD entries after early required members is rejected")
@@ -1633,7 +1633,7 @@ do {
         }
         let cdOff = UInt32(defEmpty.count)
         defEmpty.append(cd)
-        defEmpty.append(contentsOf: [0x50, 0x4b, 5, 6] + le16(0) + le16(0) + le16(2) + le16(2) + le32(UInt32(cd.count)) + le32(cdOff) + le16(0))
+        defEmpty.append(contentsOf: zipRecord([0x50, 0x4b, 5, 6], le16(0), le16(0), le16(2), le16(2), le32(UInt32(cd.count)), le32(cdOff), le16(0)))
         let defEmptyDocx = dir.appendingPathComponent("deflated-empty.docx")
         try defEmpty.write(to: defEmptyDocx)
         expect(validateQuickLookFile(defEmptyDocx.path) == .invalid, "F7: deflated 0-byte word/document.xml (compSize=2, uncompSize=0) is rejected")
@@ -1647,9 +1647,9 @@ do {
         let zCdOff = UInt64(readU32(z64Valid, z64Valid.count - 6))
         z64Valid.removeLast(22)
         let z64Pos = UInt64(z64Valid.count)
-        z64Valid.append(contentsOf: [0x50, 0x4b, 6, 6] + le64(44) + le16(45) + le16(45) + le32(0) + le32(0) + le64(2) + le64(2) + le64(zCdSize) + le64(zCdOff))
+        z64Valid.append(contentsOf: zipRecord([0x50, 0x4b, 6, 6], le64(44), le16(45), le16(45), le32(0), le32(0), le64(2), le64(2), le64(zCdSize), le64(zCdOff)))
         z64Valid.append(contentsOf: [0x50, 0x4b, 6, 7] + le32(0) + le64(z64Pos) + le32(1))
-        z64Valid.append(contentsOf: [0x50, 0x4b, 5, 6] + le16(0) + le16(0) + le16(0xFFFF) + le16(0xFFFF) + le32(0xFFFFFFFF) + le32(0xFFFFFFFF) + le16(0))
+        z64Valid.append(contentsOf: zipRecord([0x50, 0x4b, 5, 6], le16(0), le16(0), le16(0xFFFF), le16(0xFFFF), le32(0xFFFFFFFF), le32(0xFFFFFFFF), le16(0)))
         let z64ValidDocx = dir.appendingPathComponent("valid-z64-sentinel.docx")
         try z64Valid.write(to: z64ValidDocx)
         expect(validateQuickLookFile(z64ValidDocx.path) == .ok, "NEW-7: valid small ZIP64 DOCX using 0xFFFF/0xFFFFFFFF sentinels returns .ok")
@@ -1660,7 +1660,7 @@ do {
         let dCdOff = UInt64(readU32(decoyDoc, decoyDoc.count - 6))
         decoyDoc.removeLast(22)
         let decoyZ64Off = UInt64(decoyDoc.count)
-        decoyDoc.append(contentsOf: [0x50, 0x4b, 6, 6] + le64(44) + le16(45) + le16(45) + le32(0) + le32(0) + le64(2) + le64(2) + le64(dCdSize) + le64(dCdOff))
+        decoyDoc.append(contentsOf: zipRecord([0x50, 0x4b, 6, 6], le64(44), le16(45), le16(45), le32(0), le32(0), le64(2), le64(2), le64(dCdSize), le64(dCdOff)))
         let fillerCd = Data(zipRecord([0x50, 0x4b, 1, 2], le16(20), le16(20), le16(0), le16(0), le16(0), le16(0), le32(0), le32(0), le32(0), le16(1), le16(0), le16(0), le16(0), le16(0), le32(0), le32(0), [0x61]))
         let tuckedLoc = Data([0x50, 0x4b, 6, 7] + le32(0) + le64(decoyZ64Off) + le32(1))
         let lastEntryWithLoc = Data(zipRecord([0x50, 0x4b, 1, 2], le16(20), le16(20), le16(0), le16(0), le16(0), le16(0), le32(0), le32(0), le32(0), le16(1), le16(0), le16(20), le16(0), le16(0), le32(0), le32(0), [0x7a])) + tuckedLoc
@@ -1669,7 +1669,7 @@ do {
         for _ in 0..<200 { realCd.append(fillerCd) }
         realCd.append(lastEntryWithLoc)
         decoyDoc.append(realCd)
-        decoyDoc.append(contentsOf: [0x50, 0x4b, 5, 6] + le16(0) + le16(0) + le16(201) + le16(201) + le32(UInt32(realCd.count)) + le32(realCdStart) + le16(0))
+        decoyDoc.append(contentsOf: zipRecord([0x50, 0x4b, 5, 6], le16(0), le16(0), le16(201), le16(201), le32(UInt32(realCd.count)), le32(realCdStart), le16(0)))
         let tuckedDocx = dir.appendingPathComponent("tucked-locator-decoy.docx")
         try decoyDoc.write(to: tuckedDocx)
         expect(validateQuickLookFile(tuckedDocx.path) != .ok, "SEC-10 Swift: locator tucked in last CD comment cannot substitute decoy CD")
@@ -1689,10 +1689,10 @@ do {
         _ = realCdForForged
         let forgedLocatorOff = forgedZ64Off + 56 + UInt64(rCd.count) - 20
         let forgedRecSize = forgedLocatorOff - forgedZ64Off - 12
-        forgedV2.append(contentsOf: [0x50, 0x4b, 6, 6] + le64(forgedRecSize) + le16(45) + le16(45) + le32(0) + le32(0) + le64(2) + le64(2) + le64(fCdSize) + le64(fCdOff))
+        forgedV2.append(contentsOf: zipRecord([0x50, 0x4b, 6, 6], le64(forgedRecSize), le16(45), le16(45), le32(0), le32(0), le64(2), le64(2), le64(fCdSize), le64(fCdOff)))
         let forgedRealCdOff = UInt32(forgedV2.count)
         forgedV2.append(rCd)
-        forgedV2.append(contentsOf: [0x50, 0x4b, 5, 6] + le16(0) + le16(0) + le16(201) + le16(201) + le32(UInt32(rCd.count)) + le32(forgedRealCdOff) + le16(0))
+        forgedV2.append(contentsOf: zipRecord([0x50, 0x4b, 5, 6], le16(0), le16(0), le16(201), le16(201), le32(UInt32(rCd.count)), le32(forgedRealCdOff), le16(0)))
         let forgedV2Docx = dir.appendingPathComponent("forged-extensible-z64.docx")
         try forgedV2.write(to: forgedV2Docx)
         expect(validateQuickLookFile(forgedV2Docx.path) == .invalid, "SEC-10 Swift R6: forged extensible-sector z64RecSize wrapping real CD returns .invalid")
@@ -1703,9 +1703,9 @@ do {
         let mCdOff = UInt64(readU32(mismatchZ64, mismatchZ64.count - 6))
         mismatchZ64.removeLast(22)
         let mZ64Pos = UInt64(mismatchZ64.count)
-        mismatchZ64.append(contentsOf: [0x50, 0x4b, 6, 6] + le64(44) + le16(45) + le16(45) + le32(0) + le32(0) + le64(2) + le64(2) + le64(mCdSize) + le64(mCdOff))
+        mismatchZ64.append(contentsOf: zipRecord([0x50, 0x4b, 6, 6], le64(44), le16(45), le16(45), le32(0), le32(0), le64(2), le64(2), le64(mCdSize), le64(mCdOff)))
         mismatchZ64.append(contentsOf: [0x50, 0x4b, 6, 7] + le32(0) + le64(mZ64Pos) + le32(1))
-        mismatchZ64.append(contentsOf: [0x50, 0x4b, 5, 6] + le16(0) + le16(0) + le16(99) + le16(99) + le32(UInt32(mCdSize)) + le32(UInt32(mCdOff)) + le16(0))
+        mismatchZ64.append(contentsOf: zipRecord([0x50, 0x4b, 5, 6], le16(0), le16(0), le16(99), le16(99), le32(UInt32(mCdSize)), le32(UInt32(mCdOff)), le16(0)))
         let mismatchDocx = dir.appendingPathComponent("mismatch-std-z64.docx")
         try mismatchZ64.write(to: mismatchDocx)
         expect(validateQuickLookFile(mismatchDocx.path) == .invalid, "SEC-10 Swift R6: non-sentinel standard EOCD disagreeing with ZIP64 EOCD returns .invalid")
@@ -1718,7 +1718,7 @@ do {
         // Append a second CD of identical byte length containing non-DOCX entries immediately before EOCD
         let fakeCdEntry = Data(zipRecord([0x50, 0x4b, 1, 2], le16(20), le16(20), le16(0), le16(0), le16(0), le16(0), le32(0), le32(0), le32(0), le16(1), le16(0), le16(Int(cCdSize) - 47), le16(0), le16(0), le32(0), le32(0), [0x61])) + Data(repeating: 0x42, count: Int(cCdSize) - 47)
         concatStd.append(fakeCdEntry)
-        concatStd.append(contentsOf: [0x50, 0x4b, 5, 6] + le16(0) + le16(0) + le16(2) + le16(2) + le32(cCdSize) + le32(cCdOff) + le16(0))
+        concatStd.append(contentsOf: zipRecord([0x50, 0x4b, 5, 6], le16(0), le16(0), le16(2), le16(2), le32(cCdSize), le32(cCdOff), le16(0)))
         let concatStdDocx = dir.appendingPathComponent("concat-dual-cd-std.docx")
         try concatStd.write(to: concatStdDocx)
         expect(validateQuickLookFile(concatStdDocx.path) == .invalid, "SEC-10 Swift R7: non-ZIP64 concat-shifted dual-CD returns .invalid")
@@ -1727,9 +1727,9 @@ do {
         concatZ64.removeLast(22)
         concatZ64.append(fakeCdEntry)
         let cz64Pos = UInt64(concatZ64.count)
-        concatZ64.append(contentsOf: [0x50, 0x4b, 6, 6] + le64(44) + le16(45) + le16(45) + le32(0) + le32(0) + le64(2) + le64(2) + le64(UInt64(cCdSize)) + le64(UInt64(cCdOff)))
+        concatZ64.append(contentsOf: zipRecord([0x50, 0x4b, 6, 6], le64(44), le16(45), le16(45), le32(0), le32(0), le64(2), le64(2), le64(UInt64(cCdSize)), le64(UInt64(cCdOff))))
         concatZ64.append(contentsOf: [0x50, 0x4b, 6, 7] + le32(0) + le64(cz64Pos) + le32(1))
-        concatZ64.append(contentsOf: [0x50, 0x4b, 5, 6] + le16(0) + le16(0) + le16(0xFFFF) + le16(0xFFFF) + le32(0xFFFFFFFF) + le32(0xFFFFFFFF) + le16(0))
+        concatZ64.append(contentsOf: zipRecord([0x50, 0x4b, 5, 6], le16(0), le16(0), le16(0xFFFF), le16(0xFFFF), le32(0xFFFFFFFF), le32(0xFFFFFFFF), le16(0)))
         let concatZ64Docx = dir.appendingPathComponent("concat-dual-cd-z64.docx")
         try concatZ64.write(to: concatZ64Docx)
         expect(validateQuickLookFile(concatZ64Docx.path) == .invalid, "SEC-10 Swift R7: standard 56B ZIP64 concat-shifted dual-CD returns .invalid")
