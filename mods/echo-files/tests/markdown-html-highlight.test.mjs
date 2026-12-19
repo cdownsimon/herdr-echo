@@ -298,6 +298,59 @@ test("Markdown keeps underscores in identifiers literal and emphasizes standalon
   assert.equal(render("(__bold__), _italic_!"), "<p>(<strong>bold</strong>), <em>italic</em>!</p>");
 });
 
+test("Markdown carousels render local pictures, defer other slides and keep captions searchable", () => {
+  const { window } = loadPreview();
+  const render = body => window.__herdrShared.renderMarkdownToHtml(
+    "````Carousel\r\n" + body + "\r\n````", { baseDir: "/repo", docVersion: "v 2" });
+  const html = render('![Demo <one>](demo.gif)\r\n<!-- slide -->\r\n![A & B](</repo/my pic.png>)');
+  assert.match(html, /Slide 1 of 2/);
+  assert.match(html, /aria-label="Previous slide"/);
+  assert.match(html, /aria-label="Next slide"/);
+  assert.match(html, /src="herdr-preview:\/\/file\/repo\/demo.gif\?v=v%202"/);
+  assert.equal((html.match(/<img src=/g) || []).length, 1);
+  assert.match(html, /data-src="herdr-preview:\/\/file\/repo\/my%20pic.png\?v=v%202"/);
+  assert.match(html, />Demo &lt;one&gt;<\/span>/);
+  assert.match(html, />A &amp; B<\/span>/);
+  assert.doesNotMatch(render("![](solo.png)"), /Previous slide|Next slide|code-card-head.*Copy/);
+  assert.match(render(Array(16).fill("![](a.png)").join("\n<!--slide-->\n")), /Slide 1 of 16/);
+});
+
+test("invalid or unclosed carousel fences stay literal without partial image loads", () => {
+  const { window } = loadPreview();
+  const render = text => window.__herdrShared.renderMarkdownToHtml(text, { baseDir: "/repo" });
+  const first = "~~~carousel\n![one](ok.png)\n";
+  for (const text of [first, ...["", "plain", "![two](bad.txt)", "![two](https://example.com/a.png)",
+    "![two](//server/a.png)", "![two](file://server/a.png)", "![two](%2F%2Fserver/a.png)",
+    "![two](a%00.png)", "![two](a.png) ![three](b.png)", "![two](a.png)\ncaption",
+    Array(16).fill("![](a.png)").join("\n<!-- slide -->\n"),
+  ].map(tail => first + "<!-- slide -->\n" + tail + "\n~~~")]) {
+    const html = render(text);
+    assert.match(html, /class="code-card"/);
+    assert.doesNotMatch(html, /<img |md-carousel/);
+  }
+});
+
+test("carousel navigation wraps, updates the lightbox target and leaves other captions hidden", () => {
+  const { click, posted } = mediaPreview();
+  const slides = ["one", "two", "three"].map((textContent, i) => ({
+    textContent, hidden: i !== 0, dataset: { src: "herdr-preview://file/" + textContent + ".gif" },
+  }));
+  const img = {}, counter = {};
+  const gallery = { querySelectorAll: () => slides, querySelector: sel => sel === "img" ? img : counter };
+  const step = delta => click({ ".md-carousel button[data-step]": {
+    dataset: { step: String(delta) }, closest: () => gallery,
+  } });
+  step(-1);
+  assert.equal(counter.textContent, "Slide 3 of 3");
+  assert.deepEqual(slides.map(s => s.hidden), [true, true, false]);
+  click({ "button.slide-zoom": { querySelector: () => img } });
+  assert.equal(posted.at(-1).src, slides[2].dataset.src);
+  assert.equal(posted.at(-1).title, "three");
+  step(1);
+  assert.equal(counter.textContent, "Slide 1 of 3");
+  assert.equal(img.src, slides[0].dataset.src);
+});
+
 test("Markdown links and images decode escaped destination and title punctuation", () => {
   const { window } = loadPreview();
   const render = (markdown) => window.__herdrShared.renderMarkdownToHtml(markdown, { baseDir: "/repo" });

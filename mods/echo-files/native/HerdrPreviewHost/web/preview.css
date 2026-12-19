@@ -723,6 +723,23 @@ body.light .nb-md-body a {
   border-top: 1px solid var(--hairline-subtle);
   text-align: center;
 }
+.md-carousel {
+  margin-bottom: 1.25em;
+  overflow-wrap: anywhere;
+}
+.md-carousel [data-step="-1"] .chev-ic { transform: rotate(180deg); }
+.md-carousel .slide-zoom {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: min(520px, 65vh);
+  cursor: zoom-in;
+  color: var(--muted);
+  outline-offset: -3px;
+}
+.md-carousel img { width: 100%; height: 100%; }
 .md-img-missing {
   padding: 14px;
   font-size: 12px;

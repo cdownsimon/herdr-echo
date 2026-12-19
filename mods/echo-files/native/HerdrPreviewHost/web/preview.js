@@ -1706,6 +1706,54 @@
 
   const isTableSep = (line) => /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(line);
 
+  const imgLineRe = /^\s*!\[([^\]]*)\]\(\s*(?:<([^>]+)>|((?:\\[^\s]|[^)\s\\])+))(?:\s+"((?:\\.|[^"\\])*)")?\s*\)\s*$/;
+  const imageFields = (line) => {
+    const [, alt, path, src, title] = imgLineRe.exec(line);
+    return [alt, path ?? src, title].map(field => replaceMarkdownEscapes(field ?? "", false, value => value));
+  };
+
+  const renderCarousel = (body, ctx) => {
+    const pages = body.split(/^[ \t]*<!--[ \t]*slide[ \t]*-->[ \t]*$/im, 17);
+    if (pages.length > 16) return null;
+    const slides = [];
+    for (const page of pages) {
+      const line = page.trim();
+      if (line.includes("\n") || !imgLineRe.test(line)) return null;
+      const [alt, src] = imageFields(line);
+      const local = src.replace(/^file:\/\/(?=\/)/i, "");
+      const path = resolveLocalPath(local, ctx.baseDir);
+      if (!path || /[\x00-\x1f]/.test(path) || /^(?:\/|%2f){2}/i.test(local) ||
+          !/\.(?:png|jpe?g|gif|webp|bmp|svg)$/i.test(path)) return null;
+      slides.push({ url: escHtml(encodeFileUrl(path, ctx.docVersion)), caption: escHtml(alt || path.split("/").pop()) });
+    }
+    // Keep every caption in Find's text tree, but decode only the current image.
+    const captions = slides.map(({ url, caption }, i) =>
+      `<span data-src="${url}"${i ? " hidden" : ""}>${caption}</span>`).join("");
+    const controls = slides.length === 1 ? "" : `<div class="glass-btn-group">` +
+      `<button class="card-btn" data-step="-1" aria-label="Previous slide">${SVG_CHEVRON}</button>` +
+      `<button class="card-btn" data-step="1" aria-label="Next slide">${SVG_CHEVRON}</button></div>`;
+    return `<figure class="md-image-fig md-carousel" aria-label="Image carousel">` +
+      `<div class="code-card-head"><span aria-live="polite">Slide 1 of ${slides.length}</span>${controls}</div>` +
+      `<button class="slide-zoom" aria-label="Open image in lightbox">` +
+      `<img src="${slides[0].url}" alt="${slides[0].caption}" data-zoomable="1"></button>` +
+      `<figcaption>${captions}</figcaption></figure>`;
+  };
+
+  const showSlide = (gallery, step, target) => {
+    const slides = Array.from(gallery.querySelectorAll("figcaption [data-src]"));
+    const current = slides.findIndex(item => !item.hidden);
+    const index = target ? slides.indexOf(target) : (current + step + slides.length) % slides.length;
+    if (index === current) return;
+    slides[current].hidden = true;
+    const slide = slides[index];
+    slide.hidden = false;
+    const img = gallery.querySelector("img");
+    img.alt = slide.textContent;
+    img.src = slide.dataset.src;
+    gallery.querySelector("[aria-live]").textContent = `Slide ${index + 1} of ${slides.length}`;
+    syncScrollbars();
+  };
+
   const renderMarkdownToHtml = (source, ctx) => {
     const lines = String(source ?? "").replace(/\r\n?/g, "\n").split("\n");
     const out = [];
@@ -1760,15 +1808,19 @@
           const fenceLen = fenceMatch[1].length;
           const lang = (fenceMatch[2] || "").trim().toLowerCase();
           const codeLines = [];
+          let closed = false;
           k++;
           while (k < arr.length) {
             const close = new RegExp(`^\\s*${fenceChar}{${fenceLen},}\\s*$`);
-            if (close.test(arr[k])) { k++; break; }
+            if (close.test(arr[k])) { closed = true; k++; break; }
             codeLines.push(arr[k]);
             k++;
           }
           const body = codeLines.join("\n");
-          if (lang === "mermaid") {
+          const gallery = lang === "carousel" && closed && renderCarousel(body, ctx);
+          if (gallery) {
+            parts.push(gallery);
+          } else if (lang === "mermaid") {
             const mid = `mmd-${++mermaidCounter}`;
             mermaidSources.set(mid, body);
             parts.push(
@@ -1905,13 +1957,10 @@
         }
 
         // Image-only lines grouped cleanly into a responsive image row
-        const imgLineRe = /^\s*!\[([^\]]*)\]\(((?:\\[^\s]|[^)\s\\])+)(?:\s+"((?:\\.|[^"\\])*)")?\)\s*$/;
         if (imgLineRe.test(line)) {
           const figs = [];
           while (k < arr.length && imgLineRe.test(arr[k])) {
-            const im = imgLineRe.exec(arr[k]);
-            const [alt, rawSrc, title] = im.slice(1).map((field) =>
-              replaceMarkdownEscapes(field ?? "", false, (value) => value));
+            const [alt, rawSrc, title] = imageFields(arr[k]);
             const local = resolveLocalPath(rawSrc, ctx.baseDir);
             if (local) {
               const url = encodeFileUrl(local, ctx.docVersion);
@@ -2383,7 +2432,7 @@
         return { current: 0, total: 0, invalidRegex: true, unsafeRegex: compiled.unsafeRegex, truncated: false };
       }
       const EXCLUDE = "script, style, svg, .code-card-head, .table-head-bar, .img-hud, .nb-cell-head, .nb-toc, .nb-meta-bar, .code-ln, .code-fold-btn, .code-fold-pill, .code-del-strip, .code-old-block";
-      const BLOCK = ".code-text, pre, p, li, h1, h2, h3, h4, h5, h6, th, td, blockquote, figcaption, .nb-out-stream, .nb-out-plain, .nb-out-error";
+      const BLOCK = ".code-text, pre, p, li, h1, h2, h3, h4, h5, h6, th, td, blockquote, figcaption, figcaption [data-src], .nb-out-stream, .nb-out-plain, .nb-out-error";
       const walker = document.createTreeWalker(app, NodeFilter.SHOW_TEXT, {
         acceptNode(node) {
           if (!node.nodeValue) return NodeFilter.FILTER_REJECT;
@@ -2464,12 +2513,20 @@
     });
     if (findIdx >= 0 && findGroups[findIdx]?.[0]) {
       noteScrollInput();
-      findGroups[findIdx][0].scrollIntoView({ behavior: scrollBehavior(), block: "center" });
+      const match = findGroups[findIdx][0];
+      const slide = match.closest?.(".md-carousel [data-src][hidden]");
+      if (slide) showSlide(slide.closest(".md-carousel"), 0, slide);
+      match.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
     }
     return { current: findIdx >= 0 ? findIdx + 1 : 0, total: findGroups.length, invalidRegex: false, unsafeRegex: false, truncated: lastFindTruncated };
   };
 
   // --- Global DOM Interaction Delegation ---
+  // A panel snapshot taken before image decode can otherwise keep showing the previous slide.
+  document.addEventListener("load", (e) => {
+    if (e.target.matches?.(".md-carousel img")) postSettledSnapshot();
+  }, true);
+
   document.addEventListener("click", (e) => {
     if (dialog || e.target.closest(".nb-out-html") || e.target.closest("#lightbox")) return;
     const notebookSvg = e.target.closest(".nb-out-svg");
@@ -2485,7 +2542,12 @@
     }
     // Notebook output must never fall through to shell-owned actions.
     if (notebookSvg || zoomBtn) return;
-    const zoomImg = e.target.closest("img[data-zoomable]");
+    const step = e.target.closest(".md-carousel button[data-step]");
+    if (step) {
+      showSlide(step.closest(".md-carousel"), Number(step.dataset.step));
+      return;
+    }
+    const zoomImg = e.target.closest("img[data-zoomable]") || e.target.closest("button.slide-zoom")?.querySelector("img");
     if (zoomImg) {
       e.preventDefault();
       let filename = "";
