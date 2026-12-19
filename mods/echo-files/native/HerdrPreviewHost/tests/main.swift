@@ -1476,6 +1476,8 @@ do {
         case .failure(let error): expect(locked && error == .locked, "password-protected PDF refused explicitly")
         }
     }
+    // Give Swift the byte type up front instead of resolving long chains of overloaded + operators.
+    func zipRecord(_ fields: [UInt8]...) -> [UInt8] { fields.flatMap { $0 } }
     func makeStoredZip(_ members: [(String, Data)]) -> Data {
         func le16(_ v: Int) -> [UInt8] { [UInt8(v & 0xff), UInt8((v >> 8) & 0xff)] }
         func le32(_ v: Int) -> [UInt8] { [UInt8(v & 0xff), UInt8((v >> 8) & 0xff), UInt8((v >> 16) & 0xff), UInt8((v >> 24) & 0xff)] }
@@ -1484,9 +1486,9 @@ do {
         for (name, payload) in members {
             let nameBytes = Array(name.utf8)
             let localOff = body.count
-            body.append(contentsOf: [0x50, 0x4b, 3, 4] + le16(20) + le16(0) + le16(0) + le16(0) + le16(0) + le32(0) + le32(payload.count) + le32(payload.count) + le16(nameBytes.count) + le16(0) + nameBytes)
+            body.append(contentsOf: zipRecord([0x50, 0x4b, 3, 4], le16(20), le16(0), le16(0), le16(0), le16(0), le32(0), le32(payload.count), le32(payload.count), le16(nameBytes.count), le16(0), nameBytes))
             body.append(payload)
-            cd.append(contentsOf: [0x50, 0x4b, 1, 2] + le16(20) + le16(20) + le16(0) + le16(0) + le16(0) + le16(0) + le32(0) + le32(payload.count) + le32(payload.count) + le16(nameBytes.count) + le16(0) + le16(0) + le16(0) + le16(0) + le32(0) + le32(localOff) + nameBytes)
+            cd.append(contentsOf: zipRecord([0x50, 0x4b, 1, 2], le16(20), le16(20), le16(0), le16(0), le16(0), le16(0), le32(0), le32(payload.count), le32(payload.count), le16(nameBytes.count), le16(0), le16(0), le16(0), le16(0), le32(0), le32(localOff), nameBytes))
         }
         let cdOff = body.count
         var out = body
@@ -1600,7 +1602,7 @@ do {
         let origCdSize = readU32(spoof, spoof.count - 10)
         let existingCd = spoof[Int(origCdOff)..<Int(origCdOff + origCdSize)]
         spoof.removeLast(22)
-        let fillerEntry = Data([0x50, 0x4b, 1, 2] + le16(20) + le16(20) + le16(0) + le16(0) + le16(0) + le16(0) + le32(0) + le32(0) + le32(0) + le16(1) + le16(0) + le16(0) + le16(0) + le16(0) + le32(0) + le32(0) + [0x61])
+        let fillerEntry = Data(zipRecord([0x50, 0x4b, 1, 2], le16(20), le16(20), le16(0), le16(0), le16(0), le16(0), le32(0), le32(0), le32(0), le16(1), le16(0), le16(0), le16(0), le16(0), le32(0), le32(0), [0x61]))
         var fullCd = Data(capacity: existingCd.count + fillerEntry.count * 100_005)
         fullCd.append(existingCd)
         for _ in 0..<100_005 { fullCd.append(fillerEntry) }
@@ -1625,9 +1627,9 @@ do {
         for (name, body, method, uncomp) in members {
             let off = UInt32(defEmpty.count)
             let nb = Array(name.utf8)
-            defEmpty.append(contentsOf: [0x50, 0x4b, 3, 4] + le16(20) + le16(0) + le16(Int(method)) + le16(0) + le16(0) + le32(0) + le32(UInt32(body.count)) + le32(uncomp) + le16(nb.count) + le16(0) + nb)
+            defEmpty.append(contentsOf: zipRecord([0x50, 0x4b, 3, 4], le16(20), le16(0), le16(Int(method)), le16(0), le16(0), le32(0), le32(UInt32(body.count)), le32(uncomp), le16(nb.count), le16(0), nb))
             defEmpty.append(body)
-            cd.append(contentsOf: [0x50, 0x4b, 1, 2] + le16(20) + le16(20) + le16(0) + le16(Int(method)) + le16(0) + le16(0) + le32(0) + le32(UInt32(body.count)) + le32(uncomp) + le16(nb.count) + le16(0) + le16(0) + le16(0) + le16(0) + le32(0) + le32(off) + nb)
+            cd.append(contentsOf: zipRecord([0x50, 0x4b, 1, 2], le16(20), le16(20), le16(0), le16(Int(method)), le16(0), le16(0), le32(0), le32(UInt32(body.count)), le32(uncomp), le16(nb.count), le16(0), le16(0), le16(0), le16(0), le32(0), le32(off), nb))
         }
         let cdOff = UInt32(defEmpty.count)
         defEmpty.append(cd)
@@ -1659,9 +1661,9 @@ do {
         decoyDoc.removeLast(22)
         let decoyZ64Off = UInt64(decoyDoc.count)
         decoyDoc.append(contentsOf: [0x50, 0x4b, 6, 6] + le64(44) + le16(45) + le16(45) + le32(0) + le32(0) + le64(2) + le64(2) + le64(dCdSize) + le64(dCdOff))
-        let fillerCd = Data([0x50, 0x4b, 1, 2] + le16(20) + le16(20) + le16(0) + le16(0) + le16(0) + le16(0) + le32(0) + le32(0) + le32(0) + le16(1) + le16(0) + le16(0) + le16(0) + le16(0) + le32(0) + le32(0) + [0x61])
+        let fillerCd = Data(zipRecord([0x50, 0x4b, 1, 2], le16(20), le16(20), le16(0), le16(0), le16(0), le16(0), le32(0), le32(0), le32(0), le16(1), le16(0), le16(0), le16(0), le16(0), le32(0), le32(0), [0x61]))
         let tuckedLoc = Data([0x50, 0x4b, 6, 7] + le32(0) + le64(decoyZ64Off) + le32(1))
-        let lastEntryWithLoc = Data([0x50, 0x4b, 1, 2] + le16(20) + le16(20) + le16(0) + le16(0) + le16(0) + le16(0) + le32(0) + le32(0) + le32(0) + le16(1) + le16(0) + le16(20) + le16(0) + le16(0) + le32(0) + le32(0) + [0x7a]) + tuckedLoc
+        let lastEntryWithLoc = Data(zipRecord([0x50, 0x4b, 1, 2], le16(20), le16(20), le16(0), le16(0), le16(0), le16(0), le32(0), le32(0), le32(0), le16(1), le16(0), le16(20), le16(0), le16(0), le32(0), le32(0), [0x7a])) + tuckedLoc
         let realCdStart = UInt32(decoyDoc.count)
         var realCd = Data(capacity: fillerCd.count * 200 + lastEntryWithLoc.count)
         for _ in 0..<200 { realCd.append(fillerCd) }
@@ -1682,7 +1684,7 @@ do {
         var rCd = Data(capacity: fillerCd.count * 200 + lastEntryWithLoc.count)
         for _ in 0..<200 { rCd.append(fillerCd) }
         let forgedLoc = Data([0x50, 0x4b, 6, 7] + le32(0) + le64(forgedZ64Off) + le32(1))
-        let forgedLast = Data([0x50, 0x4b, 1, 2] + le16(20) + le16(20) + le16(0) + le16(0) + le16(0) + le16(0) + le32(0) + le32(0) + le32(0) + le16(1) + le16(0) + le16(20) + le16(0) + le16(0) + le32(0) + le32(0) + [0x7a]) + forgedLoc
+        let forgedLast = Data(zipRecord([0x50, 0x4b, 1, 2], le16(20), le16(20), le16(0), le16(0), le16(0), le16(0), le32(0), le32(0), le32(0), le16(1), le16(0), le16(20), le16(0), le16(0), le32(0), le32(0), [0x7a])) + forgedLoc
         rCd.append(forgedLast)
         _ = realCdForForged
         let forgedLocatorOff = forgedZ64Off + 56 + UInt64(rCd.count) - 20
@@ -1714,7 +1716,7 @@ do {
         let cCdOff = readU32(concatStd, concatStd.count - 6)
         concatStd.removeLast(22)
         // Append a second CD of identical byte length containing non-DOCX entries immediately before EOCD
-        let fakeCdEntry = Data([0x50, 0x4b, 1, 2] + le16(20) + le16(20) + le16(0) + le16(0) + le16(0) + le16(0) + le32(0) + le32(0) + le32(0) + le16(1) + le16(0) + le16(Int(cCdSize) - 47) + le16(0) + le16(0) + le32(0) + le32(0) + [0x61]) + Data(repeating: 0x42, count: Int(cCdSize) - 47)
+        let fakeCdEntry = Data(zipRecord([0x50, 0x4b, 1, 2], le16(20), le16(20), le16(0), le16(0), le16(0), le16(0), le32(0), le32(0), le32(0), le16(1), le16(0), le16(Int(cCdSize) - 47), le16(0), le16(0), le32(0), le32(0), [0x61])) + Data(repeating: 0x42, count: Int(cCdSize) - 47)
         concatStd.append(fakeCdEntry)
         concatStd.append(contentsOf: [0x50, 0x4b, 5, 6] + le16(0) + le16(0) + le16(2) + le16(2) + le32(cCdSize) + le32(cCdOff) + le16(0))
         let concatStdDocx = dir.appendingPathComponent("concat-dual-cd-std.docx")
